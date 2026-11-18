@@ -3,3 +3,5 @@ __pycache__/
 *.db
 cache/
 .venv/
+dist/
+*.spec

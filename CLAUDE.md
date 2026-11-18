@@ -16,6 +16,18 @@ python main.py
 - La base de datos `magic_inventory.db` (SQLite) se crea/actualiza sola al arrancar.
 - No hay tests automáticos todavía.
 
+### Ejecutable portable (.exe, sin Python) — 18 nov 2026
+```bash
+python -m PyInstaller --noconfirm --onefile --windowed --name MagicInventory \
+  --add-data "src/ui/styles.qss;src/ui" --add-data "assets;assets" main.py
+```
+- Sale en `dist/MagicInventory.exe` (~53 MB; `dist/` y `*.spec` en `.gitignore`). Hay que regenerarlo
+  tras cambiar el código.
+- `config.py` detecta `sys.frozen`: recursos (estilos, iconos) desde `sys._MEIPASS` (`RESOURCE_DIR`);
+  datos (`magic_inventory.db`, `cache/`) en la carpeta del `.exe` (`BASE_DIR`), así viajan con él.
+- Si se añaden recursos de solo lectura nuevos, incluirlos con `--add-data` y leerlos desde `RESOURCE_DIR`.
+- Para depurar un fallo del `.exe`: generar con `--console` en vez de `--windowed` para ver el error.
+
 ## Arquitectura (por capas)
 
 ```
