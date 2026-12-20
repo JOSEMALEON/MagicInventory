@@ -119,6 +119,7 @@ def _card_from_json(data):
         legalities=data.get("legalities") or {},
         oracle_text=_extract_oracle_text(data),
         finishes=data.get("finishes") or [],
+        produced_mana=data.get("produced_mana") or [],
         price_eur=_parse_price(prices.get("eur")),
         price_eur_foil=_parse_price(prices.get("eur_foil")),
         price_usd=_parse_price(prices.get("usd")),

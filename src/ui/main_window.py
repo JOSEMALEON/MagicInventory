@@ -42,6 +42,7 @@ from services.card_service import (
 from services.image_service import load_card_image, to_pixmap
 from services.list_service import export_collection as save_collection_file
 from services.symbol_service import ensure_symbols, symbols_ready
+from services.role_service import roles_need_update, update_roles
 from services.bracket_service import (
     lists_need_update as bracket_lists_need_update,
     update_lists as update_bracket_lists,
@@ -60,6 +61,7 @@ from src.config import RARITY_COLORS
 from src.ui.background import BackgroundRunner
 from src.ui.edition_dialog import EditionDialog
 from src.ui.import_page import ImportPage
+from src.ui.analyzer_page import AnalyzerPage
 from src.ui.decks_page import DecksPage
 from src.ui.life_page import LifePage
 from src.ui.add_to_deck_dialog import AddToDeckDialog
@@ -243,6 +245,9 @@ class MainWindow(QWidget):
         )
         self.pages.addWidget(self.decks_page)
 
+        self.analyzer_page = AnalyzerPage(self.background, settings=self.settings)
+        self.pages.addWidget(self.analyzer_page)
+
         self.life_page = LifePage(self.background)
         self.pages.addWidget(self.life_page)
 
@@ -279,6 +284,14 @@ class MainWindow(QWidget):
             self.background.run(
                 update_bracket_lists,
                 on_success=lambda changed: self.decks_page.refresh_deck(),
+            )
+
+        # Card roles for the deck analyzer (Scryfall tags): refreshed weekly
+        if roles_need_update():
+            self.background.run(
+                update_roles,
+                on_success=lambda _: self.analyzer_page.on_roles_ready(),
+                on_error=self.analyzer_page.on_roles_error,
             )
 
     # ==================================
@@ -330,13 +343,15 @@ class MainWindow(QWidget):
         self.import_nav = QPushButton("Import cards")
         self.collection_nav = QPushButton("Collection")
         self.decks_nav = QPushButton("Decks")
+        self.analyzer_nav = QPushButton("Deck analyzer")
         self.life_nav = QPushButton("Life counter")
 
         # Exclusive checkable buttons: the active page stays highlighted
         self.nav_group = QButtonGroup(self)
         self.nav_group.setExclusive(True)
 
-        for button in (self.search_nav, self.import_nav, self.collection_nav, self.decks_nav, self.life_nav):
+        for button in (self.search_nav, self.import_nav, self.collection_nav, self.decks_nav,
+                       self.analyzer_nav, self.life_nav):
             button.setObjectName("navButton")
             button.setCheckable(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -347,6 +362,7 @@ class MainWindow(QWidget):
         self.import_nav.clicked.connect(lambda: self.show_page(self.import_page))
         self.collection_nav.clicked.connect(lambda: self.show_page(self.collection_page))
         self.decks_nav.clicked.connect(lambda: self.show_page(self.decks_page))
+        self.analyzer_nav.clicked.connect(lambda: self.show_page(self.analyzer_page))
         self.life_nav.clicked.connect(lambda: self.show_page(self.life_page))
 
         sidebar_layout.addStretch()
@@ -753,12 +769,17 @@ class MainWindow(QWidget):
         if page is self.decks_page:
             self.decks_page.refresh_deck()
 
+        if page is self.analyzer_page:
+            # Decks may have changed since the last analysis
+            self.analyzer_page.reload_decks()
+
         # Keep the sidebar in sync, also when the page changes from code
         nav_buttons = {
             self.search_page: self.search_nav,
             self.import_page: self.import_nav,
             self.collection_page: self.collection_nav,
             self.decks_page: self.decks_nav,
+            self.analyzer_page: self.analyzer_nav,
             self.life_page: self.life_nav,
         }
         nav_buttons[page].setChecked(True)

@@ -48,6 +48,11 @@ src/ui/got_it_dialog.py      -> GotItDialog: registrar copias compradas de una c
 src/ui/add_to_deck_dialog.py -> AddToDeckDialog: añadir cartas de la colección a un mazo (o a uno nuevo)
 src/ui/deck_visual.py        -> DeckVisualView / CardTile: vista visual del mazo con miniaturas
 src/ui/flow_layout.py        -> FlowLayout: coloca widgets en filas que se ajustan al ancho
+src/ui/analyzer_page.py      -> AnalyzerPage (sidebar "Deck analyzer"): RangeBar, ShareBars, RoleRow, ColorRow
+services/analysis_service.py -> analizador sin Qt: analyze_deck() -> DeckAnalysis (funciones, tierras, colores,
+                                consejos), fetch_mana_data() (produced_mana de las tierras), land_sources()
+services/role_service.py     -> funciones de las cartas (etiquetas otag: de Scryfall) en cache/card_roles.json
+                                (semanal), card_roles(nombre)
 src/ui/life_page.py          -> LifePage (contador de vidas), PlayerPanel (un jugador), PlayerSetupDialog
 src/ui/collection_filters.py -> CollectionFilters: filtros por campo de la colección
 services/collection_service.py -> colecciones con nombre (fachada); database/collection_manager.py (SQL)
@@ -527,6 +532,40 @@ Decisiones del autor:
 ### Ideas pendientes de colecciones
 - Wishlist con precio objetivo y aviso cuando baje; copiar (no solo mover) entre colecciones;
   elegir por mazo qué colecciones cuentan; guardar los filtros entre sesiones.
+
+## Analizador de mazos (fase 1 hecha, 20 dic 2026)
+
+Pedido por el autor tras investigar analizadores online (Playgroup.gg, Nerd Leagues, KrakenTheMeta,
+MTG Deck Analyzer, ScrollVault/Karsten, Commander Spellbook, EDHREC, Moxfield/Archidekt). Va en su
+propio apartado de la sidebar, **"Deck analyzer"** (entre Decks y Life counter), no dentro del mazo.
+- Selector de mazos guardados (recuerda `analyzer_deck_id` en QSettings) + "Analyze again". Se
+  recarga al mostrar la página (`MainWindow.show_page` -> `reload_decks`).
+- **Funciones** (`role_service`): `otag:ramp`, `draw`, `spot-removal`, `board-wipe`, `counterspell`,
+  `protection`, `tutor`, `recursion`, `graveyard-hate` -> ~19.000 nombres en `cache/card_roles.json`,
+  descargados al arrancar si faltan o tienen > 7 días (~1 min, a veces más; en segundo plano).
+  Una carta puede tener varias. Las tierras y lo que es ramp no cuentan como tutor (Cultivate, fetches).
+  Mientras no estén descargadas la página solo muestra un aviso (sin ellas el análisis saldría mal);
+  si la descarga falla, `on_roles_error` lo dice.
+- **Rangos fijos de Commander** (`ROLES` en analysis_service), aproximando los percentiles 25-75 de
+  Playgroup.gg (330.000 mazos, también con etiquetas de Scryfall) de todas las identidades: ramp 9-18,
+  robo 8-15, removal 6-12, wipes 1-4, counters 2-6 (solo si hay azul), protección 2-7, recursión 2-6,
+  odio al cementerio 1-3; tutores sin rango (informativo, aviso si ≥ 5). Playgroup tiene rangos por
+  identidad de color (p. ej. robo en azul 13-22, ramp en verde 14-24): posible mejora.
+  En formatos de 60 cartas no hay rangos: solo recuentos (por copias).
+- **Tierras**: fórmula de Karsten: Commander 31,42 + 3,13 × coste medio − 0,28 × ramp/robo baratos
+  (MV ≤ 2); 60 cartas 19,59 + 1,90 × coste medio − 0,28 × baratos (escalada si el main > 60). Aviso a ±2.
+- **Fuentes de color**: `produced_mana` de Scryfall (nuevo atributo en memoria de `Card`), pedido en un
+  lote solo para las tierras y cacheado en la sesión. Las fetch lands cuentan los colores de las tierras
+  del mazo que pueden buscar (Bloodstained Mire encuentra Steam Vents -> azul). Recomendadas: mínimo
+  de fuentes para lanzar la carta más exigente de cada color en su turno (MV) el 90 % de las veces,
+  sabiendo que has puesto tierra cada turno (hipergeométrica de 3 grupos, método de Karsten sin
+  mulligans; en Commander se roba en el primer turno). Híbridos cuentan para el reparto pero no para
+  el requisito; phyrexianos y {2/W} no cuentan. Hasta 2 por debajo = "Slightly low" (cuenta como superado).
+- Resultado: "N / M checks passed", "What to look at" (problemas primero), funciones con barra de rango
+  y "Show cards", panel de tierras y "Colored mana" (porcentaje de símbolos frente a fuentes).
+- Siguientes fases: combos con Commander Spellbook (`POST backend.commanderspellbook.com/find-my-combos`,
+  `{commanders, main}` -> `included`/`almostIncluded`, sin autenticación, ~80 peticiones/min) que además
+  afinan el bracket; probabilidades y mano de prueba; analizar una lista pegada; consejos con IA.
 
 ## Pendiente
 

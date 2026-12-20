@@ -27,6 +27,7 @@ class Card:
         foil=False,
         finishes=None,
         collection_id=None,
+        produced_mana=None,
     ):
 
         self.name = name
@@ -69,6 +70,11 @@ class Card:
         # Finishes this printing exists in, from Scryfall: ["nonfoil", "foil",
         # "etched"]. Only known for cards that come from Scryfall (not stored).
         self.finishes = finishes or []
+
+        # Colors of mana the card can produce, from Scryfall: ["U", "R"] for
+        # Steam Vents, all five for Command Tower. Only known for cards that
+        # come from Scryfall (not stored); used by the deck analyzer.
+        self.produced_mana = produced_mana or []
 
         # Collection the row belongs to (None = the first one, "Main collection")
         self.collection_id = collection_id
