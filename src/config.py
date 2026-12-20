@@ -21,6 +21,9 @@ DB_PATH = BASE_DIR / "magic_inventory.db"
 STYLES_PATH = RESOURCE_DIR / "src" / "ui" / "styles.qss"
 ASSETS_DIR = RESOURCE_DIR / "assets"
 
+# App icon (window, taskbar). app_icon.svg is the source; the .ico is generated from it
+APP_ICON_PATH = ASSETS_DIR / "app_icon.ico"
+
 # Downloaded card images, so each one is only downloaded once
 IMAGE_CACHE_DIR = BASE_DIR / "cache" / "images"
 

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Magic Inventory app icon: the ◆ logo as a faceted gem on the app's dark background -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1F2433"/>
+      <stop offset="1" stop-color="#0E1015"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#38BDF8" stop-opacity="0.45"/>
+      <stop offset="0.6" stop-color="#2563EB" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#2563EB" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fTL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#BAE6FD"/>
+      <stop offset="1" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="fTR" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="fBL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#6D5BF0"/>
+    </linearGradient>
+    <linearGradient id="fBR" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#8B5CF6"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background tile -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#bg)"/>
+  <rect x="9.5" y="9.5" width="237" height="237" rx="52.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="3"/>
+
+  <!-- Glow behind the gem -->
+  <circle cx="128" cy="128" r="104" fill="url(#glow)"/>
+
+  <!-- Gem: four facets meeting at the centre -->
+  <polygon points="128,36 128,128 42,128" fill="url(#fTL)"/>
+  <polygon points="128,36 214,128 128,128" fill="url(#fTR)"/>
+  <polygon points="42,128 128,128 128,220" fill="url(#fBL)"/>
+  <polygon points="128,128 214,128 128,220" fill="url(#fBR)"/>
+
+  <!-- Inner table facet -->
+  <polygon points="128,84 172,128 128,172 84,128" fill="#FFFFFF" fill-opacity="0.14"/>
+  <polygon points="128,84 172,128 128,172 84,128" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- Edge highlight and sparkle -->
+  <polygon points="128,36 214,128 128,220 42,128" fill="none" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M88 70 L92 80 L102 84 L92 88 L88 98 L84 88 L74 84 L84 80 Z" fill="#FFFFFF" fill-opacity="0.9"/>
+</svg>

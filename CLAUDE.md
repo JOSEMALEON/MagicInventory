@@ -19,8 +19,14 @@ python main.py
 ### Ejecutable portable (.exe, sin Python) — 18 nov 2026
 ```bash
 python -m PyInstaller --noconfirm --onefile --windowed --name MagicInventory \
+  --icon assets/app_icon.ico \
   --add-data "src/ui/styles.qss;src/ui" --add-data "assets;assets" main.py
 ```
+- **Icono** (18 nov 2026, pedido por el autor): `assets/app_icon.svg` (gema ◆ facetada con el degradado
+  del logo, #38BDF8 -> #2563EB -> #8B5CF6, sobre cuadrado redondeado oscuro) es la fuente;
+  `python tools/make_icon.py` genera `assets/app_icon.ico` (16-256 px, con Qt). `main.py` lo pone con
+  `app.setWindowIcon(APP_ICON_PATH)` y llama a `SetCurrentProcessExplicitAppUserModelID` para que la
+  barra de tareas no muestre el icono de Python.
 - Sale en `dist/MagicInventory.exe` (~53 MB; `dist/` y `*.spec` en `.gitignore`). Hay que regenerarlo
   tras cambiar el código.
 - `config.py` detecta `sys.frozen`: recursos (estilos, iconos) desde `sys._MEIPASS` (`RESOURCE_DIR`);
