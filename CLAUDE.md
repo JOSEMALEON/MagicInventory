@@ -346,6 +346,12 @@ Decisiones del autor:
   Panel lateral (vista previa + FORMAT CHECKS + BRACKET) dentro de un `QScrollArea` (`#sidePanelScroll`);
   los avisos son un `QLabel` con HTML (ocupa justo su texto). Antes era un `QListWidget` con stretch y, con
   muchos avisos o Game Changers, Qt comprimía el panel y el texto se montaba sobre la imagen (20 dic 2026).
+  **Girar cartas de dos caras** (pedido por el autor): botón redondo "⟲" (`flip_button`, `#flipButton`) en
+  la esquina inferior izquierda de la vista previa, **solo** si la carta tiene reverso. Si el nombre lleva
+  " // " se pide `back_face_url()` (image_service: `/front/` -> `/back/` en la URL de Scryfall) en segundo
+  plano; el botón aparece cuando la imagen llega. Partidas, aventuras y omens no tienen imagen trasera (404):
+  sin botón, y la URL se apunta en `_no_back_face` para no volver a pedirla. Al cambiar de carta vuelve a
+  la cara frontal.
 - Validación probada con cartas reales: tamaño, singleton/4 copias, básicas y Relentless Rats
   ilimitadas, Seven Dwarves máx. 7, prohibidas/no legales, identidad de color, parejas de
   comandantes (Partner/Background/Friends forever), banquillo ≤ 15.

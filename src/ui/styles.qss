@@ -1086,3 +1086,19 @@ QLabel#cardPreviewText {
     color: #DDE1EA;
     font-size: 13px;
 }
+
+/* Turn a double-faced card over (deck preview) */
+QPushButton#flipButton {
+    background-color: rgba(17, 19, 24, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 19px;
+    color: #FFFFFF;
+    font-size: 20px;
+    font-weight: 700;
+    padding: 0;
+}
+
+QPushButton#flipButton:hover {
+    background-color: rgba(37, 99, 235, 0.92);
+    border: 1px solid #60A5FA;
+}

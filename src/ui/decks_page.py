@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
 
 from services import deck_service as decks
 from services.card_service import ScryfallError, get_printings, is_basic_land, search_card
-from services.image_service import art_crop_url, load_card_image, to_pixmap
+from services.image_service import art_crop_url, back_face_url, load_card_image, to_pixmap
 from services.price_service import format_money
 from services.bracket_service import estimate_bracket
 from services.collection_service import owned_collection_ids
@@ -99,6 +99,9 @@ PREVIEW_WIDTH = 230
 PREVIEW_HEIGHT = 320
 # Width kept for the side panel's scroll bar
 SIDE_SCROLLBAR_ROOM = 12
+# Flip button over the preview of double-faced cards (bottom-left corner)
+FLIP_BUTTON_SIZE = 38
+FLIP_BUTTON_MARGIN = 10
 
 # Mana colors for the deck selector, tuned for the dark background.
 # Black uses a soft violet: a real black/grey would be invisible here.
@@ -468,6 +471,12 @@ class DecksPage(QWidget):
         # Ignore answers that arrive after a newer request
         self._search_id = 0
         self._preview_id = 0
+        # Double-faced card in the preview: both faces and which one is shown
+        self._front_pixmap = None
+        self._back_pixmap = None
+        self._showing_back = False
+        # Image URLs known to have no back face (split, adventure...): not asked again
+        self._no_back_face = set()
 
         columns = QHBoxLayout()
         columns.setSpacing(20)
@@ -695,6 +704,16 @@ class DecksPage(QWidget):
         self.preview.setObjectName("cardImage")
         self.preview.setFixedSize(PREVIEW_WIDTH, PREVIEW_HEIGHT)
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        # Only shown for cards with two faces, once the back image is loaded
+        self.flip_button = QPushButton("⟲", self.preview)
+        self.flip_button.setObjectName("flipButton")
+        self.flip_button.setFixedSize(FLIP_BUTTON_SIZE, FLIP_BUTTON_SIZE)
+        self.flip_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.flip_button.setToolTip("Show the back face")
+        self.flip_button.move(FLIP_BUTTON_MARGIN, PREVIEW_HEIGHT - FLIP_BUTTON_SIZE - FLIP_BUTTON_MARGIN)
+        self.flip_button.clicked.connect(self.flip_preview)
+        self.flip_button.hide()
 
         checks_caption = QLabel("FORMAT CHECKS")
         checks_caption.setObjectName("fieldLabel")
@@ -1801,6 +1820,7 @@ class DecksPage(QWidget):
 
         # Discard any image still loading (it belongs to another deck/card)
         self._preview_id += 1
+        self._reset_faces()
         self.preview.clear()
         self.preview.setText("Select a card")
 
@@ -1808,16 +1828,33 @@ class DecksPage(QWidget):
         pixmap = self.preview.pixmap()
         return pixmap is None or pixmap.isNull()
 
+    def _reset_faces(self):
+
+        self._front_pixmap = None
+        self._back_pixmap = None
+        self._showing_back = False
+        self.flip_button.hide()
+
     def _show_preview(self, entry):
 
         self._preview_id += 1
         preview_id = self._preview_id
         url = entry.card.image_url
+        self._reset_faces()
 
         self.background.run(
             lambda: load_card_image(url, width=PREVIEW_WIDTH, height=PREVIEW_HEIGHT),
             on_success=lambda image: self._on_preview_loaded(preview_id, image),
         )
+
+        # Two faces in the name ("Front // Back"): look for a back image.
+        # Split and adventure cards have none, so the button stays hidden.
+        back_url = back_face_url(url) if " // " in (entry.name or "") else None
+        if back_url and back_url not in self._no_back_face:
+            self.background.run(
+                lambda: load_card_image(back_url, width=PREVIEW_WIDTH, height=PREVIEW_HEIGHT),
+                on_success=lambda image: self._on_back_face_loaded(preview_id, back_url, image),
+            )
 
     def _on_preview_loaded(self, preview_id, image):
 
@@ -1827,7 +1864,33 @@ class DecksPage(QWidget):
         if image is None:
             self.preview.setText("Image not available")
         else:
-            self.preview.setPixmap(to_pixmap(image))
+            self._front_pixmap = to_pixmap(image)
+            if not self._showing_back:
+                self.preview.setPixmap(self._front_pixmap)
+
+    def _on_back_face_loaded(self, preview_id, back_url, image):
+
+        if image is None:
+            self._no_back_face.add(back_url)
+            return
+
+        if preview_id != self._preview_id:
+            return
+
+        self._back_pixmap = to_pixmap(image)
+        self.flip_button.setToolTip("Show the back face")
+        self.flip_button.show()
+        self.flip_button.raise_()
+
+    def flip_preview(self):
+        """Turn the double-faced card of the preview over."""
+
+        if self._back_pixmap is None or self._front_pixmap is None:
+            return
+
+        self._showing_back = not self._showing_back
+        self.preview.setPixmap(self._back_pixmap if self._showing_back else self._front_pixmap)
+        self.flip_button.setToolTip("Show the front face" if self._showing_back else "Show the back face")
 
     def _show_card_menu(self, position):
 

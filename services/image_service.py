@@ -77,6 +77,21 @@ def art_crop_url(image_url):
     return image_url.replace("/normal/", "/art_crop/", 1)
 
 
+def back_face_url(image_url):
+    """
+    URL of the back face of a double-faced card (transform, modal...):
+    Scryfall keeps it next to the front one, .../front/... -> .../back/...
+    Cards with a single image (split, adventure...) have no back image, so
+    the URL answers 404 and load_card_image() returns None.
+    None if it isn't a Scryfall card image.
+    """
+
+    if not image_url or "/front/" not in image_url:
+        return None
+
+    return image_url.replace("/front/", "/back/", 1)
+
+
 def load_card_image(url, width=None, height=None, rounded=True):
     """
     Return the card image as a scaled QImage, or None if it fails.
