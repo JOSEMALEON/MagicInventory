@@ -6,6 +6,7 @@ from PySide6.QtCore import QItemSelectionModel, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QIcon,
     QImage,
     QKeySequence,
     QLinearGradient,
@@ -48,6 +49,7 @@ from services.bracket_service import estimate_bracket
 from services.collection_service import owned_collection_ids
 from services.list_service import export_deck
 from services.list_service import export_shopping_list as save_shopping_list
+from src.config import ASSETS_DIR
 from src.ui.charts import BarChart, HorizontalBars
 from src.ui.deck_visual import DeckVisualView
 from src.ui.edition_dialog import EditionDialog
@@ -99,9 +101,12 @@ PREVIEW_WIDTH = 230
 PREVIEW_HEIGHT = 320
 # Width kept for the side panel's scroll bar
 SIDE_SCROLLBAR_ROOM = 12
-# Flip button over the preview of double-faced cards (bottom-left corner)
-FLIP_BUTTON_SIZE = 38
-FLIP_BUTTON_MARGIN = 10
+# Flip button over the preview of double-faced cards: a small capsule in
+# the bottom-left corner (over the collector line, away from the rules text)
+FLIP_BUTTON_HEIGHT = 24
+FLIP_BUTTON_MARGIN = 8
+FLIP_ICON = ASSETS_DIR / "icons" / "swap.svg"
+FLIP_ICON_SIZE = 14
 
 # Mana colors for the deck selector, tuned for the dark background.
 # Black uses a soft violet: a real black/grey would be invisible here.
@@ -705,13 +710,16 @@ class DecksPage(QWidget):
         self.preview.setFixedSize(PREVIEW_WIDTH, PREVIEW_HEIGHT)
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        # Only shown for cards with two faces, once the back image is loaded
-        self.flip_button = QPushButton("⟲", self.preview)
+        # Capsule "⇄ 1/2": only shown for cards with two faces, once the
+        # back image is loaded. The number says which face is visible.
+        self.flip_button = QPushButton("1/2", self.preview)
         self.flip_button.setObjectName("flipButton")
-        self.flip_button.setFixedSize(FLIP_BUTTON_SIZE, FLIP_BUTTON_SIZE)
+        self.flip_button.setIcon(QIcon(str(FLIP_ICON)))
+        self.flip_button.setIconSize(QSize(FLIP_ICON_SIZE, FLIP_ICON_SIZE))
+        self.flip_button.setFixedHeight(FLIP_BUTTON_HEIGHT)
         self.flip_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.flip_button.setToolTip("Show the back face")
-        self.flip_button.move(FLIP_BUTTON_MARGIN, PREVIEW_HEIGHT - FLIP_BUTTON_SIZE - FLIP_BUTTON_MARGIN)
+        self.flip_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.flip_button.setToolTip("Switch face")
         self.flip_button.clicked.connect(self.flip_preview)
         self.flip_button.hide()
 
@@ -1833,6 +1841,7 @@ class DecksPage(QWidget):
         self._front_pixmap = None
         self._back_pixmap = None
         self._showing_back = False
+        self.flip_button.setText("1/2")
         self.flip_button.hide()
 
     def _show_preview(self, entry):
@@ -1878,9 +1887,27 @@ class DecksPage(QWidget):
             return
 
         self._back_pixmap = to_pixmap(image)
-        self.flip_button.setToolTip("Show the back face")
+        self._place_flip_button()
         self.flip_button.show()
         self.flip_button.raise_()
+
+    def _place_flip_button(self):
+        """Bottom-left corner of the card image (centered in the preview)."""
+
+        self.flip_button.adjustSize()
+        self.flip_button.setFixedHeight(FLIP_BUTTON_HEIGHT)
+
+        pixmap = self._front_pixmap or self._back_pixmap
+        ratio = pixmap.devicePixelRatio() if pixmap is not None else 1
+        image_width = pixmap.width() / ratio if pixmap is not None else PREVIEW_WIDTH
+        image_height = pixmap.height() / ratio if pixmap is not None else PREVIEW_HEIGHT
+        left = (PREVIEW_WIDTH - image_width) / 2
+        bottom = (PREVIEW_HEIGHT + image_height) / 2
+
+        self.flip_button.move(
+            int(left + FLIP_BUTTON_MARGIN),
+            int(bottom - FLIP_BUTTON_HEIGHT - FLIP_BUTTON_MARGIN),
+        )
 
     def flip_preview(self):
         """Turn the double-faced card of the preview over."""
@@ -1890,7 +1917,7 @@ class DecksPage(QWidget):
 
         self._showing_back = not self._showing_back
         self.preview.setPixmap(self._back_pixmap if self._showing_back else self._front_pixmap)
-        self.flip_button.setToolTip("Show the front face" if self._showing_back else "Show the back face")
+        self.flip_button.setText("2/2" if self._showing_back else "1/2")
 
     def _show_card_menu(self, position):
 

@@ -1087,18 +1087,22 @@ QLabel#cardPreviewText {
     font-size: 13px;
 }
 
-/* Turn a double-faced card over (deck preview) */
+/* Switch the face of a double-faced card (deck preview): "⇄ 1/2" capsule */
 QPushButton#flipButton {
-    background-color: rgba(17, 19, 24, 0.82);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    border-radius: 19px;
+    background-color: rgba(17, 19, 24, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.55);
+    border-radius: 12px;
     color: #FFFFFF;
-    font-size: 20px;
-    font-weight: 700;
-    padding: 0;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 0 10px 0 8px;
 }
 
 QPushButton#flipButton:hover {
-    background-color: rgba(37, 99, 235, 0.92);
-    border: 1px solid #60A5FA;
+    background-color: rgba(58, 64, 80, 0.88);
+    border: 1px solid rgba(203, 213, 225, 0.85);
+}
+
+QPushButton#flipButton:pressed {
+    background-color: rgba(17, 19, 24, 0.9);
 }

@@ -346,8 +346,11 @@ Decisiones del autor:
   Panel lateral (vista previa + FORMAT CHECKS + BRACKET) dentro de un `QScrollArea` (`#sidePanelScroll`);
   los avisos son un `QLabel` con HTML (ocupa justo su texto). Antes era un `QListWidget` con stretch y, con
   muchos avisos o Game Changers, Qt comprimía el panel y el texto se montaba sobre la imagen (20 dic 2026).
-  **Girar cartas de dos caras** (pedido por el autor): botón redondo "⟲" (`flip_button`, `#flipButton`) en
-  la esquina inferior izquierda de la vista previa, **solo** si la carta tiene reverso. Si el nombre lleva
+  **Girar cartas de dos caras** (pedido por el autor): cápsula "⇄ 1/2" (`flip_button`, `#flipButton`) en
+  la esquina inferior izquierda de la imagen (`_place_flip_button`, sobre la línea de colección), **solo**
+  si la carta tiene reverso. Rediseño pedido por el autor: fondo oscuro semitransparente, bordes redondos,
+  borde gris fino, icono blanco `assets/icons/swap.svg`, texto 1/2 o 2/2 según la cara visible, hover más
+  claro, tooltip "Switch face" (el autor la pidió como «Cambiar cara»; va en inglés como el resto de la UI). Si el nombre lleva
   " // " se pide `back_face_url()` (image_service: `/front/` -> `/back/` en la URL de Scryfall) en segundo
   plano; el botón aparece cuando la imagen llega. Partidas, aventuras y omens no tienen imagen trasera (404):
   sin botón, y la URL se apunta en `_no_back_face` para no volver a pedirla. Al cambiar de carta vuelve a
