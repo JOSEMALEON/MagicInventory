@@ -343,6 +343,9 @@ Decisiones del autor:
   Enchantments, Lands, Other, Sideboard, Maybeboard; ordenadas por coste. Cantidad editable,
   menú contextual (Move to…, Change edition…, Remove), Supr, doble clic = cambiar edición,
   vista previa de la carta seleccionada y lista "FORMAT CHECKS".
+  Panel lateral (vista previa + FORMAT CHECKS + BRACKET) dentro de un `QScrollArea` (`#sidePanelScroll`);
+  los avisos son un `QLabel` con HTML (ocupa justo su texto). Antes era un `QListWidget` con stretch y, con
+  muchos avisos o Game Changers, Qt comprimía el panel y el texto se montaba sobre la imagen (20 dic 2026).
 - Validación probada con cartas reales: tamaño, singleton/4 copias, básicas y Relentless Rats
   ilimitadas, Seven Dwarves máx. 7, prohibidas/no legales, identidad de color, parejas de
   comandantes (Partner/Background/Friends forever), banquillo ≤ 15.

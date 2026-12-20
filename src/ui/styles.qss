@@ -892,14 +892,15 @@ QTreeWidget#deckTree QSpinBox {
     padding: 3px 4px;
 }
 
-QListWidget#issueList {
-    background-color: transparent;
-    border: none;
-    outline: 0;
+QLabel#issueList {
+    font-size: 13px;
 }
 
-QListWidget#issueList::item {
-    padding: 4px 0;
+/* Deck side panel: scrolls when the checks or the bracket reasons are long */
+QScrollArea#sidePanelScroll,
+QWidget#sidePanelContent {
+    background: transparent;
+    border: none;
 }
 
 

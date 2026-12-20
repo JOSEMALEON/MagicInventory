@@ -1,3 +1,4 @@
+from html import escape
 import re
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFileDialog,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QInputDialog,
@@ -29,6 +31,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QStackedWidget,
     QTreeWidget,
@@ -94,6 +97,8 @@ DEFAULT_DECK_SORT = "Mana value ↑"
 
 PREVIEW_WIDTH = 230
 PREVIEW_HEIGHT = 320
+# Width kept for the side panel's scroll bar
+SIDE_SCROLLBAR_ROOM = 12
 
 # Mana colors for the deck selector, tuned for the dark background.
 # Black uses a soft violet: a real black/grey would be invisible here.
@@ -694,18 +699,19 @@ class DecksPage(QWidget):
         checks_caption = QLabel("FORMAT CHECKS")
         checks_caption.setObjectName("fieldLabel")
 
-        self.issue_list = QListWidget()
+        # A label (not a list) so it takes exactly the height of its text
+        self.issue_list = QLabel()
         self.issue_list.setObjectName("issueList")
         self.issue_list.setWordWrap(True)
-        self.issue_list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self.issue_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.issue_list.setTextFormat(Qt.TextFormat.RichText)
+        self.issue_list.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
         side = QVBoxLayout()
         side.setContentsMargins(16, 16, 16, 16)
         side.setSpacing(10)
         side.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignHCenter)
         side.addWidget(checks_caption)
-        side.addWidget(self.issue_list, 1)
+        side.addWidget(self.issue_list)
 
         # Why the deck is in its bracket (Commander decks only)
         self.bracket_caption = QLabel("BRACKET")
@@ -718,9 +724,28 @@ class DecksPage(QWidget):
 
         side.addWidget(self.bracket_caption)
         side.addWidget(self.bracket_details)
+        side.addStretch()
 
-        side_panel = styled_panel("cardPanel", side)
-        side_panel.setFixedWidth(PREVIEW_WIDTH + 32)
+        # Long checks or bracket reasons scroll instead of being squeezed
+        # on top of the card image
+        side_content = QWidget()
+        side_content.setObjectName("sidePanelContent")
+        side_content.setLayout(side)
+
+        side_scroll = QScrollArea()
+        side_scroll.setObjectName("sidePanelScroll")
+        side_scroll.setWidgetResizable(True)
+        side_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        side_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        side_scroll.setWidget(side_content)
+
+        side_layout = QVBoxLayout()
+        side_layout.setContentsMargins(0, 0, 0, 0)
+        side_layout.addWidget(side_scroll)
+
+        side_panel = styled_panel("cardPanel", side_layout)
+        # Room for the margins and the scroll bar when it appears
+        side_panel.setFixedWidth(PREVIEW_WIDTH + 32 + SIDE_SCROLLBAR_ROOM)
 
         # ---------- Card order ----------
 
@@ -1160,19 +1185,21 @@ class DecksPage(QWidget):
 
     def _fill_issues(self):
 
-        self.issue_list.clear()
+        def line(color, text):
+            return f"<p style='color:{color}; margin:0 0 8px 0'>{escape(text)}</p>"
 
         if not self.issues:
-            item = QListWidgetItem(f"✓ The deck is legal in {decks.format_label(self.deck.format)}.")
-            item.setForeground(QColor(OK_COLOR))
-            self.issue_list.addItem(item)
+            text = f"✓ The deck is legal in {decks.format_label(self.deck.format)}."
+            self.issue_list.setText(line(OK_COLOR, text))
             return
 
-        for issue in self.issues:
-            symbol = "✗" if issue.level == "error" else "⚠"
-            item = QListWidgetItem(f"{symbol} {issue.message}")
-            item.setForeground(QColor(ERROR_COLOR if issue.level == "error" else WARNING_COLOR))
-            self.issue_list.addItem(item)
+        self.issue_list.setText("".join(
+            line(
+                ERROR_COLOR if issue.level == "error" else WARNING_COLOR,
+                f"{'✗' if issue.level == 'error' else '⚠'} {issue.message}",
+            )
+            for issue in self.issues
+        ))
 
     def _fill_tree(self):
         """
