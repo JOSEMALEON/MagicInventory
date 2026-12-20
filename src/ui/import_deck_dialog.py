@@ -155,6 +155,15 @@ class ImportDeckDialog(QDialog):
         self.commander_label = QLabel("COMMANDER")
         self.commander_label.setObjectName("fieldLabel")
         self.commander_input = QComboBox()
+        self.commander_input.currentIndexChanged.connect(self._on_commander_chosen)
+
+        # Second commander: Partner, Partner with, Background, Doctor's companion
+        self.partner_label = QLabel("SECOND COMMANDER")
+        self.partner_label.setObjectName("fieldLabel")
+        self.partner_input = QComboBox()
+        self.partner_hint = QLabel()
+        self.partner_hint.setObjectName("mutedSmall")
+        self.partner_hint.setWordWrap(True)
 
         problems_label = QLabel("PROBLEMS")
         problems_label.setObjectName("fieldLabel")
@@ -179,6 +188,9 @@ class ImportDeckDialog(QDialog):
         right.addSpacing(6)
         right.addWidget(self.commander_label)
         right.addWidget(self.commander_input)
+        right.addWidget(self.partner_label)
+        right.addWidget(self.partner_input)
+        right.addWidget(self.partner_hint)
         right.addWidget(self.problems_box, 1)
         right.addStretch()
 
@@ -353,6 +365,7 @@ class ImportDeckDialog(QDialog):
         self.problems_box.hide()
         self.commander_label.hide()
         self.commander_input.hide()
+        self._hide_partner_choice()
         self._update_import_button()
 
     def _show_sections(self):
@@ -368,34 +381,111 @@ class ImportDeckDialog(QDialog):
         ]
         self.sections_label.setText(" · ".join(parts))
 
+    def _listed_commanders(self):
+        """Indexes (in self.found) of the cards the list puts in Commander."""
+        return [i for i, (entry, _) in enumerate(self.found) if entry.section == "commander"]
+
     def _update_commander_choice(self):
         """
         Commander decks without a commander in the list: let the user pick
-        one of the cards that can be a commander.
+        one of the cards that can be a commander, and then a second one if
+        the first can have a partner. Lists with one commander that can
+        have a partner offer only the second choice.
         """
 
-        needs_choice = (
-            bool(self.found)
-            and decks.is_commander_format(self.format_input.currentData())
-            and not any(entry.section == "commander" for entry, _ in self.found)
-        )
+        is_commander = bool(self.found) and decks.is_commander_format(self.format_input.currentData())
+        listed = self._listed_commanders() if is_commander else []
+        needs_choice = is_commander and not listed
 
         self.commander_label.setVisible(needs_choice)
         self.commander_input.setVisible(needs_choice)
 
-        if not needs_choice:
+        if needs_choice:
+            candidates = [
+                index for index, (entry, card) in enumerate(self.found)
+                if entry.section == "main" and decks.can_be_commander(card)
+            ]
+
+            self.commander_input.blockSignals(True)
+            self.commander_input.clear()
+            self.commander_input.addItem("No commander for now", None)
+            for index in candidates:
+                self.commander_input.addItem(self.found[index][1].name, index)
+
+            # A single candidate, or the only two and they go together,
+            # are very likely the commander(s)
+            if len(candidates) == 1:
+                self.commander_input.setCurrentIndex(1)
+            elif len(candidates) == 2 and decks.can_pair(
+                self.found[candidates[0]][1], self.found[candidates[1]][1]
+            ):
+                self.commander_input.setCurrentIndex(1)
+            self.commander_input.blockSignals(False)
+
+        self._update_partner_choice()
+
+    def _on_commander_chosen(self):
+
+        self._update_partner_choice()
+
+    def _first_commander_index(self):
+        """Index in self.found of the (first) commander: listed or chosen."""
+
+        if not self.found or not decks.is_commander_format(self.format_input.currentData()):
+            return None
+
+        listed = self._listed_commanders()
+        if len(listed) == 1:
+            return listed[0]
+        if listed:
+            return None    # two or more: nothing to choose
+
+        return self.commander_input.currentData() if self.commander_input.isVisibleTo(self) else None
+
+    def _hide_partner_choice(self):
+
+        self.partner_label.hide()
+        self.partner_input.hide()
+        self.partner_hint.hide()
+
+    def _update_partner_choice(self):
+        """
+        Offer a second commander among the cards of the main deck that can
+        go with the first one (Partner, Partner with, Background...).
+        """
+
+        first_index = self._first_commander_index()
+        if first_index is None:
+            self._hide_partner_choice()
             return
 
-        self.commander_input.clear()
-        self.commander_input.addItem("No commander for now", None)
+        first = self.found[first_index][1]
+        candidates = [
+            index for index, (entry, card) in enumerate(self.found)
+            if index != first_index and entry.section == "main" and entry.quantity == 1
+            and decks.can_pair(first, card)
+        ]
 
-        for index, (entry, card) in enumerate(self.found):
-            if entry.section == "main" and decks.can_be_commander(card):
-                self.commander_input.addItem(card.name, index)
+        if not candidates:
+            self._hide_partner_choice()
+            return
 
-        # A single candidate is very likely the commander
-        if self.commander_input.count() == 2:
-            self.commander_input.setCurrentIndex(1)
+        self.partner_input.clear()
+        self.partner_input.addItem("No second commander", None)
+        for index in candidates:
+            self.partner_input.addItem(self.found[index][1].name, index)
+
+        # The only card that can go with the first one is very likely its partner
+        if len(candidates) == 1:
+            self.partner_input.setCurrentIndex(1)
+
+        self.partner_hint.setText(
+            f"{first.name} can have a second commander. These cards of the list can go with it."
+        )
+
+        self.partner_label.show()
+        self.partner_input.show()
+        self.partner_hint.show()
 
     def _suggest_name(self):
         """
@@ -408,7 +498,7 @@ class ImportDeckDialog(QDialog):
 
         commander = next((card for entry, card in self.found if entry.section == "commander"), None)
 
-        if commander is None and self.commander_input.isVisible():
+        if commander is None and self.commander_input.isVisibleTo(self):
             index = self.commander_input.currentData()
             if index is not None:
                 commander = self.found[index][1]
@@ -458,10 +548,16 @@ class ImportDeckDialog(QDialog):
             self.name_input.setFocus()
             return
 
-        # The chosen commander moves from the main deck to the Commander section
-        chosen = self.commander_input.currentData() if self.commander_input.isVisible() else None
-        if chosen is not None:
-            entry, _ = self.found[chosen]
+        # The chosen commander(s) move from the main deck to the Commander section
+        chosen = [
+            combo.currentData()
+            for combo in (self.commander_input, self.partner_input)
+            if combo.isVisibleTo(self)
+        ]
+        for index in chosen:
+            if index is None:
+                continue
+            entry, _ = self.found[index]
             if entry.quantity == 1:
                 entry.section = "commander"
 

@@ -175,25 +175,94 @@ def can_be_commander(card):
     )
 
 
-def _allows_two_commanders(commanders):
+def pairing_abilities(card):
     """
-    Partner, "Friends forever", Doctor's companion and "Choose a Background"
-    let a deck have two commanders.
+    What lets a card share the command zone with a second commander:
+      ("with", name)      Partner with <name>
+      ("kind", kind)      Partner ("partner"), Partner—Friends forever,
+                          Partner—Character select... (same kind pairs up;
+                          the old "Friends forever" counts as that kind)
+      ("background",)     Choose a Background
+      ("companion",)      Doctor's companion
+    Empty set if the card can't have a second commander.
     """
 
-    texts = [(card.oracle_text or "") for card in commanders]
-    types = [(card.type_line or "") for card in commanders]
+    abilities = set()
 
-    if all("Partner" in text or "Friends forever" in text for text in texts):
+    for line in (card.oracle_text or "").splitlines():
+        line = line.strip()
+        # Drop the reminder text: "Partner (You can have two commanders...)"
+        keyword = re.split(r"\s+\(", line, maxsplit=1)[0].strip()
+
+        if keyword.startswith("Partner with "):
+            abilities.add(("with", keyword[len("Partner with "):].strip().lower()))
+        elif keyword.startswith("Partner—") or keyword.startswith("Partner-"):
+            abilities.add(("kind", keyword[len("Partner—"):].strip().lower()))
+        elif keyword == "Partner":
+            abilities.add(("kind", "partner"))
+        elif keyword.lower() == "friends forever":
+            abilities.add(("kind", "friends forever"))
+        elif keyword == "Choose a Background":
+            abilities.add(("background",))
+        elif keyword == "Doctor's companion":
+            abilities.add(("companion",))
+
+    return abilities
+
+
+def _is_background(card):
+    return "Background" in (card.type_line or "").split(" // ")[0]
+
+
+def _is_doctor(card):
+    subtypes = (card.type_line or "").split(" // ")[0].split("—")[-1]
+    return "Creature" in (card.type_line or "") and "Doctor" in subtypes.split()
+
+
+def can_pair(first, second):
+    """
+    True if two cards can be the two commanders of a deck: both with
+    Partner (or the same Partner—kind), "Partner with" each other, a
+    creature that can choose a Background and a Background, or a Doctor's
+    companion and a Doctor.
+    """
+
+    if first is second or (first.name or "").lower() == (second.name or "").lower():
+        return False
+
+    a, b = pairing_abilities(first), pairing_abilities(second)
+
+    def names(card):
+        lowered = (card.name or "").lower()
+        return {lowered, *lowered.split(" // ")}
+
+    if any(ability[0] == "with" and ability[1] in names(second) for ability in a):
+        return True
+    if any(ability[0] == "with" and ability[1] in names(first) for ability in b):
         return True
 
-    if any("Choose a Background" in text for text in texts) and any("Background" in t for t in types):
+    kinds_a = {ability[1] for ability in a if ability[0] == "kind"}
+    kinds_b = {ability[1] for ability in b if ability[0] == "kind"}
+    if kinds_a & kinds_b:
         return True
 
-    if any("Doctor's companion" in text for text in texts) and any("Doctor" in t for t in types):
+    if ("background",) in a and _is_background(second):
+        return True
+    if ("background",) in b and _is_background(first):
+        return True
+
+    if ("companion",) in a and _is_doctor(second):
+        return True
+    if ("companion",) in b and _is_doctor(first):
         return True
 
     return False
+
+
+def _allows_two_commanders(commanders):
+    """Partner, Partner—kind, Background and Doctor's companion pairs."""
+
+    return len(commanders) == 2 and can_pair(commanders[0], commanders[1])
 
 
 def validate_deck(deck_format, deck_cards):
@@ -280,10 +349,16 @@ def validate_deck(deck_format, deck_cards):
             if len(commanders) == 2 and not _allows_two_commanders(commanders):
                 issues.append(DeckIssue(
                     "warning",
-                    "Two commanders are only allowed with Partner, Friends forever or a Background.",
+                    "These two commanders can't go together: two commanders need Partner "
+                    "(or the same Partner kind, like Friends forever), Partner with each other, "
+                    "a Background, or a Doctor and their companion.",
                 ))
 
+            paired = len(commanders) == 2 and _allows_two_commanders(commanders)
             for commander in commanders:
+                # A Background is a legal second commander next to its partner
+                if paired and _is_background(commander):
+                    continue
                 if not can_be_commander(commander):
                     issues.append(DeckIssue(
                         "warning", f"{commander.name} is not a legendary creature."
@@ -597,6 +672,7 @@ __all__ = [
     "FORMATS", "SECTIONS", "SECTION_LABELS", "DeckIssue",
     "format_label", "is_commander_format", "deck_size",
     "type_group", "group_deck_cards", "validate_deck", "copy_limit", "can_be_commander",
+    "can_pair", "pairing_abilities",
     "get_decks", "get_deck", "create_deck", "rename_deck", "set_deck_format",
     "delete_deck", "get_deck_cards", "add_card_to_deck", "set_deck_card_quantity",
     "remove_deck_cards", "move_deck_card", "change_deck_card_printing", "create_deck_from_list",

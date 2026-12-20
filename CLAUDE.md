@@ -376,7 +376,16 @@ Decisiones del autor:
   - CSV: columna opcional "Section"/"Board"/"Category".
   - `suggest_deck_format()`: Commander si hay comandante o 98-101 cartas; si no, lo elige el usuario.
   - Commander sin comandante en la lista: el diálogo ofrece elegirlo entre las cartas que pueden
-    serlo (si solo hay una, preseleccionada). Nombre por defecto: el de la lista, el del archivo,
+    serlo (si solo hay una, preseleccionada).
+  - **Segundo comandante** (20 dic 2026, pedido por el autor): tras elegir el comandante (o si la lista
+    trae uno solo en Commander), "SECOND COMMANDER" ofrece las cartas del main que pueden ir con él
+    (`deck_service.can_pair`); si solo hay una, preseleccionada; si la lista solo tiene dos candidatos
+    y forman pareja, se preseleccionan los dos. Al crear el mazo ambos pasan a la sección Commander.
+  - `pairing_abilities(card)` lee el texto: `Partner` genérico, `Partner with <nombre>`,
+    `Partner—<tipo>` (Friends forever, Character select, Father & son…: solo con el mismo tipo; el
+    antiguo "Friends forever" cuenta igual), `Choose a Background` (+ encantamiento Background) y
+    `Doctor's companion` (+ criatura Doctor). `validate_deck` usa la misma regla (antes bastaba con que
+    ambos textos dijeran "Partner") y ya no avisa de que un Background "no es criatura legendaria". Nombre por defecto: el de la lista, el del archivo,
     el del comandante o "Imported deck".
   - "Export…" en la cabecera del mazo: .txt con `About/Name`, Commander, Deck, Sideboard, Maybeboard
     y ediciones exactas (`deck_as_text()`); reimportarlo da un mazo idéntico (probado).
