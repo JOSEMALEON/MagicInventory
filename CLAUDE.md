@@ -586,6 +586,9 @@ propio apartado de la sidebar, **"Deck analyzer"** (entre Decks y Life counter),
   (o usd) para que salga la edición más barata; se descartan las cartas que ya están en el mazo (1 página
   de 175). Sin Game Changers, destrucción masiva de tierras ni turnos extra salvo que el mazo ya sea
   Bracket 4. `Card.edhrec_rank` (en memoria) para ordenar los recortes. Tarda 4-8 s (1 búsqueda por apartado).
+  Al pasar el ratón por una carta propuesta (`RecommendLine`) aparece `CardPreview`: ventana flotante
+  (tipo ToolTip) con la imagen 244x340 y nombre, coste, tipo y texto; sigue al ratón y se da la vuelta
+  cerca de los bordes de la pantalla. La imagen se carga en segundo plano (caché en disco + memoria).
 - Siguientes fases: combos con Commander Spellbook (`POST backend.commanderspellbook.com/find-my-combos`,
   `{commanders, main}` -> `included`/`almostIncluded`, sin autenticación, ~80 peticiones/min) que además
   afinan el bracket; probabilidades y mano de prueba; analizar una lista pegada; consejos con IA.

@@ -5,10 +5,13 @@ and what it lacks — card roles against reference ranges, the mana base
 The numbers come from services/analysis_service.py.
 """
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from html import escape
+
+from PySide6.QtCore import QPoint, QRectF, Qt
+from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox,
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -23,6 +26,7 @@ from services import analysis_service as analysis
 from services import deck_service as decks
 from services import recommendation_service as recommend
 from services.card_service import ScryfallError
+from services.image_service import load_card_image, to_pixmap
 from services.price_service import format_money
 from services.role_service import roles_ready
 from src.ui.decks_page import COLORLESS_COLOR, MANA_COLORS
@@ -54,6 +58,12 @@ CARD_MANA_SIZE = 16
 
 ADD_COLOR = "#4ADE80"
 CUT_COLOR = "#FBBF24"
+
+# Card preview shown when the mouse is over a recommended card
+PREVIEW_WIDTH = 244
+PREVIEW_HEIGHT = 340
+PREVIEW_TEXT_WIDTH = 260
+PREVIEW_OFFSET = 18
 
 # Score badge: good from here, fair from here, poor below
 SCORE_GOOD = 80
@@ -332,6 +342,143 @@ class ColorRow(QWidget):
         layout.addWidget(needed)
 
 
+class CardPreview(QFrame):
+    """
+    Floating card preview (image + name, type and rules text) shown next to
+    the mouse while it is over a recommended card. The image is downloaded
+    in the background the first time and kept in memory.
+    """
+
+    def __init__(self, background, parent=None):
+        super().__init__(parent, Qt.WindowType.ToolTip | Qt.WindowType.FramelessWindowHint)
+
+        self.background = background
+        self.setObjectName("cardPreview")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        # Rounded corners without the square window behind them
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+        # {image url: QPixmap}
+        self._pixmaps = {}
+        self._card = None
+        self._image_id = 0
+
+        self.image_label = QLabel()
+        self.image_label.setObjectName("cardPreviewImage")
+        self.image_label.setFixedSize(PREVIEW_WIDTH, PREVIEW_HEIGHT)
+        self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.text_label = QLabel()
+        self.text_label.setObjectName("cardPreviewText")
+        self.text_label.setWordWrap(True)
+        self.text_label.setTextFormat(Qt.TextFormat.RichText)
+        self.text_label.setFixedWidth(PREVIEW_TEXT_WIDTH)
+        self.text_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 12, 14, 12)
+        layout.setSpacing(14)
+        layout.addWidget(self.image_label, 0, Qt.AlignmentFlag.AlignTop)
+        layout.addWidget(self.text_label, 0, Qt.AlignmentFlag.AlignTop)
+
+    def show_card(self, card):
+
+        self._card = card
+        self._image_id += 1
+        image_id = self._image_id
+
+        text = f"<b style='font-size:15px'>{escape(card.name)}</b>"
+        if card.mana_cost:
+            text += f"<br><span style='color:#8B92A5'>{escape(card.mana_cost)}</span>"
+        text += f"<br><br>{escape(card.type_line or '')}"
+        if card.oracle_text:
+            text += "<br><br>" + escape(card.oracle_text).replace("\n", "<br>")
+        self.text_label.setText(text)
+
+        url = card.image_url
+        if url and url in self._pixmaps:
+            self.image_label.setPixmap(self._pixmaps[url])
+        else:
+            self.image_label.clear()
+            self.image_label.setText("Loading image…" if url else "No image")
+            if url:
+                self.background.run(
+                    lambda: load_card_image(url, PREVIEW_WIDTH, PREVIEW_HEIGHT),
+                    on_success=lambda image: self._on_image(image_id, url, image),
+                )
+
+        self.adjustSize()
+        self.move_to(QCursor.pos())
+        self.show()
+        self.raise_()
+
+    def _on_image(self, image_id, url, image):
+
+        if image is None:
+            return
+
+        pixmap = to_pixmap(image)
+        self._pixmaps[url] = pixmap
+
+        # The mouse may already be over another card
+        if image_id == self._image_id and self.isVisible():
+            self.image_label.setPixmap(pixmap)
+
+    def move_to(self, position):
+        """Next to the mouse, flipped to the other side near the screen edges."""
+
+        screen = QGuiApplication.screenAt(position) or QGuiApplication.primaryScreen()
+        area = screen.availableGeometry()
+        size = self.sizeHint()
+
+        x = position.x() + PREVIEW_OFFSET
+        y = position.y() + PREVIEW_OFFSET
+        if x + size.width() > area.right():
+            x = position.x() - PREVIEW_OFFSET - size.width()
+        if y + size.height() > area.bottom():
+            y = max(area.top(), area.bottom() - size.height())
+
+        self.move(QPoint(max(area.left(), x), y))
+
+    def hide_card(self, card=None):
+        """Hide the preview (only if it still shows `card`, when given)."""
+
+        if card is None or card is self._card:
+            self._image_id += 1
+            self.hide()
+
+
+class RecommendLine(QWidget):
+    """A recommended card row that shows the card preview while hovered."""
+
+    def __init__(self, card, preview, parent=None):
+        super().__init__(parent)
+        self.card = card
+        self.preview = preview
+        self.setObjectName("recommendLine")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setMouseTracking(True)
+
+    def enterEvent(self, event):
+        self.preview.show_card(self.card)
+        super().enterEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self.preview.isVisible():
+            self.preview.move_to(event.globalPosition().toPoint())
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event):
+        self.preview.hide_card(self.card)
+        super().leaveEvent(event)
+
+    def hideEvent(self, event):
+        # Rebuilt or hidden page: don't leave the preview floating
+        self.preview.hide_card(self.card)
+        super().hideEvent(event)
+
+
 class AnalyzerPage(QWidget):
 
     def __init__(self, background, settings=None, get_currency=None, parent=None):
@@ -349,6 +496,9 @@ class AnalyzerPage(QWidget):
         self.recommendations = None
         self._recommend_key = None
         self._recommend_id = 0
+
+        # Floating card image for the recommended cards
+        self.card_preview = CardPreview(background, self)
         # Set if the card roles couldn't be downloaded
         self.roles_error = None
 
@@ -986,7 +1136,7 @@ class AnalyzerPage(QWidget):
         return widget
 
     def _card_line(self, card, currency, show_price):
-        """One proposed card: name, mana cost and price (rules text in the tooltip)."""
+        """One proposed card: name, mana cost and price (image and text on hover)."""
 
         name = QLabel(card.name)
         name.setObjectName("recommendCard")
@@ -1011,10 +1161,6 @@ class AnalyzerPage(QWidget):
             price_label.setObjectName("mutedLabel")
             row.addWidget(price_label)
 
-        line = QWidget()
-        line.setObjectName("recommendLine")
-        line.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        line = RecommendLine(card, self.card_preview)
         line.setLayout(row)
-        line.setToolTip(f"<b>{card.name}</b><br>{card.type_line or ''}<br><br>"
-                        + (card.oracle_text or "").replace("\n", "<br>"))
         return line

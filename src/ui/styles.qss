@@ -1069,3 +1069,19 @@ QWidget#recommendLine {
 QWidget#recommendLine:hover {
     background-color: #242833;
 }
+
+QFrame#cardPreview {
+    background-color: #1B1E26;
+    border: 1px solid #3A4050;
+    border-radius: 12px;
+}
+
+QLabel#cardPreviewImage {
+    color: #6F7689;
+    font-size: 12px;
+}
+
+QLabel#cardPreviewText {
+    color: #DDE1EA;
+    font-size: 13px;
+}
