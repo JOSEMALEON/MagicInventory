@@ -1070,10 +1070,10 @@ QWidget#recommendLine:hover {
     background-color: #242833;
 }
 
+/* Background and shadow painted by CardPreview.paintEvent */
 QFrame#cardPreview {
-    background-color: #1B1E26;
-    border: 1px solid #3A4050;
-    border-radius: 12px;
+    background: transparent;
+    border: none;
 }
 
 QLabel#cardPreviewImage {

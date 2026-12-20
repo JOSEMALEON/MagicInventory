@@ -64,6 +64,12 @@ PREVIEW_WIDTH = 244
 PREVIEW_HEIGHT = 340
 PREVIEW_TEXT_WIDTH = 260
 PREVIEW_OFFSET = 18
+# Background of the preview: dark and almost opaque, so the text of the
+# page below doesn't mix with the card's text; plus a soft shadow around it
+PREVIEW_BACKGROUND = QColor(14, 16, 21, 250)
+PREVIEW_BORDER = QColor("#3A4050")
+PREVIEW_RADIUS = 12
+PREVIEW_SHADOW = 12
 
 # Score badge: good from here, fair from here, poor below
 SCORE_GOOD = 80
@@ -377,10 +383,40 @@ class CardPreview(QFrame):
         self.text_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 12, 14, 12)
+        # Room around the panel for the shadow
+        shadow = PREVIEW_SHADOW
+        layout.setContentsMargins(12 + shadow, 12 + shadow, 14 + shadow, 12 + shadow)
         layout.setSpacing(14)
         layout.addWidget(self.image_label, 0, Qt.AlignmentFlag.AlignTop)
         layout.addWidget(self.text_label, 0, Qt.AlignmentFlag.AlignTop)
+
+    def paintEvent(self, event):
+        """
+        The background is painted here (not by the stylesheet) because the
+        window itself is transparent around the rounded corners.
+        """
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+
+        panel = QRectF(self.rect()).adjusted(
+            PREVIEW_SHADOW, PREVIEW_SHADOW, -PREVIEW_SHADOW, -PREVIEW_SHADOW
+        )
+
+        # Soft shadow: rings that fade out away from the panel
+        for step in range(PREVIEW_SHADOW, 0, -2):
+            shade = QColor(0, 0, 0, int(70 * (1 - step / PREVIEW_SHADOW) ** 2) + 6)
+            painter.setBrush(shade)
+            painter.drawRoundedRect(
+                panel.adjusted(-step, -step + 2, step, step + 2),
+                PREVIEW_RADIUS + step, PREVIEW_RADIUS + step,
+            )
+
+        painter.setBrush(PREVIEW_BACKGROUND)
+        painter.setPen(QPen(PREVIEW_BORDER, 1))
+        painter.drawRoundedRect(panel, PREVIEW_RADIUS, PREVIEW_RADIUS)
+        painter.end()
 
     def show_card(self, card):
 

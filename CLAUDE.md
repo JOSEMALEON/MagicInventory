@@ -589,6 +589,9 @@ propio apartado de la sidebar, **"Deck analyzer"** (entre Decks y Life counter),
   Al pasar el ratón por una carta propuesta (`RecommendLine`) aparece `CardPreview`: ventana flotante
   (tipo ToolTip) con la imagen 244x340 y nombre, coste, tipo y texto; sigue al ratón y se da la vuelta
   cerca de los bordes de la pantalla. La imagen se carga en segundo plano (caché en disco + memoria).
+  Fondo casi opaco (`PREVIEW_BACKGROUND`, alfa 250) y sombra suave pintados en `paintEvent` (pedido por
+  el autor: el texto de la página de debajo se confundía con el de la carta); la ventana es transparente
+  solo en las esquinas redondeadas.
 - Siguientes fases: combos con Commander Spellbook (`POST backend.commanderspellbook.com/find-my-combos`,
   `{commanders, main}` -> `included`/`almostIncluded`, sin autenticación, ~80 peticiones/min) que además
   afinan el bracket; probabilidades y mano de prueba; analizar una lista pegada; consejos con IA.
