@@ -28,6 +28,7 @@ class Card:
         finishes=None,
         collection_id=None,
         produced_mana=None,
+        edhrec_rank=None,
     ):
 
         self.name = name
@@ -75,6 +76,10 @@ class Card:
         # Steam Vents, all five for Command Tower. Only known for cards that
         # come from Scryfall (not stored); used by the deck analyzer.
         self.produced_mana = produced_mana or []
+
+        # Popularity on EDHREC (1 = most played), from Scryfall. Memory only;
+        # used to pick recommendations and cut candidates. None = unranked.
+        self.edhrec_rank = edhrec_rank
 
         # Collection the row belongs to (None = the first one, "Main collection")
         self.collection_id = collection_id

@@ -245,7 +245,11 @@ class MainWindow(QWidget):
         )
         self.pages.addWidget(self.decks_page)
 
-        self.analyzer_page = AnalyzerPage(self.background, settings=self.settings)
+        self.analyzer_page = AnalyzerPage(
+            self.background,
+            settings=self.settings,
+            get_currency=lambda: self.currency,
+        )
         self.pages.addWidget(self.analyzer_page)
 
         self.life_page = LifePage(self.background)

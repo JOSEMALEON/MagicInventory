@@ -120,6 +120,7 @@ def _card_from_json(data):
         oracle_text=_extract_oracle_text(data),
         finishes=data.get("finishes") or [],
         produced_mana=data.get("produced_mana") or [],
+        edhrec_rank=data.get("edhrec_rank"),
         price_eur=_parse_price(prices.get("eur")),
         price_eur_foil=_parse_price(prices.get("eur_foil")),
         price_usd=_parse_price(prices.get("usd")),
@@ -276,6 +277,20 @@ def search_card_names(query):
         params = None
 
     return names
+
+
+def search_cards(query, order="edhrec"):
+    """
+    First page (up to 175) of the cards matching a Scryfall search, one per
+    card, sorted by `order` ("edhrec" = most played in Commander first).
+    Empty list if nothing matches. Raise ScryfallError if the request fails.
+    """
+
+    data = _get_json(SCRYFALL_SEARCH_URL, params={"q": query, "unique": "cards", "order": order})
+    if data is None:
+        return []
+
+    return [_card_from_json(item) for item in data.get("data", [])]
 
 
 def get_symbology():

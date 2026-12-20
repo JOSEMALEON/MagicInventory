@@ -80,6 +80,23 @@ MAX_TURN = 7
 # Average mana value above which the curve is called high
 HIGH_CURVE = {"commander": 3.6, "other": 3.2}
 
+# Deck score (0-100): weight of each part. Parts that don't apply (roles
+# outside Commander, colors in a colorless deck) are left out and the rest
+# are scaled up to 100.
+SCORE_WEIGHTS = {"lands": 20, "colors": 20, "roles": 45, "curve": 15}
+ROLE_SCORE_WEIGHTS = {
+    "ramp": 10, "draw": 10, "removal": 8, "board_wipe": 5,
+    "counterspell": 4, "protection": 3, "recursion": 3, "graveyard_hate": 2,
+}
+# Each land beyond the tolerance and each missing colored source costs this
+LAND_PENALTY = 0.20
+SOURCE_PENALTY = 0.08
+# Each card above a role's range costs this, down to ROLE_FLOOR_ABOVE
+ROLE_PENALTY_ABOVE = 0.08
+ROLE_FLOOR_ABOVE = 0.6
+# Average mana value: full points up to the first value, none from the second
+CURVE_SCORE = {"commander": (3.3, 4.6), "other": (2.8, 4.0)}
+
 BASIC_LAND_TYPES = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G"}
 
 
@@ -129,6 +146,9 @@ class DeckAnalysis:
     colors: list = field(default_factory=list)
     advice: list = field(default_factory=list)
     roles_ready: bool = True
+    score: int = 0
+    # [(part label, points, maximum points)] to explain the score
+    score_parts: list = field(default_factory=list)
 
     @property
     def checks(self):
@@ -350,7 +370,7 @@ def _range_state(count, value_range):
     return OK
 
 
-def _deck_colors(playing):
+def deck_color_set(playing):
     """Colors of the deck: the commander's identity, or the colors of its spells."""
 
     commanders = [entry.card for entry in playing if entry.section == "commander"]
@@ -378,7 +398,7 @@ def analyze_deck(deck_format, deck_cards, produced=None):
     library = [entry for entry in playing if entry.section == "main"]
 
     stats = deck_stats(deck_cards)
-    deck_colors = _deck_colors(playing)
+    deck_colors = deck_color_set(playing)
 
     # ---------- Roles ----------
     role_cards = {role.key: {} for role in ROLES}
@@ -500,7 +520,65 @@ def analyze_deck(deck_format, deck_cards, produced=None):
         roles_ready=roles_ready(),
     )
     analysis.advice = _advice(analysis)
+    analysis.score, analysis.score_parts = _score(analysis)
     return analysis
+
+
+# ==================================
+# SCORE
+# ==================================
+
+def _role_fraction(result):
+    """0..1 for a role: full inside its range, less below, a bit less above."""
+
+    low, _, high = result.range
+    if result.count < low:
+        return result.count / low if low else 1.0
+    if result.count > high:
+        return max(ROLE_FLOOR_ABOVE, 1 - ROLE_PENALTY_ABOVE * (result.count - high))
+    return 1.0
+
+
+def _score(analysis):
+    """
+    Deck score from 0 to 100: lands, colored sources, card roles (Commander)
+    and curve, each 0..1 times its weight. Return (score, parts).
+    """
+
+    fractions = {}
+
+    difference = abs(analysis.lands - analysis.recommended_lands)
+    fractions["lands"] = max(0.0, 1 - LAND_PENALTY * max(0.0, difference - LAND_TOLERANCE))
+
+    judged_colors = [result for result in analysis.colors if result.needed]
+    if judged_colors:
+        fractions["colors"] = sum(
+            max(0.0, 1 - SOURCE_PENALTY * max(0, result.needed - result.sources))
+            for result in judged_colors
+        ) / len(judged_colors)
+
+    judged_roles = [r for r in analysis.roles if r.range and r.role.key in ROLE_SCORE_WEIGHTS]
+    if judged_roles:
+        total_weight = sum(ROLE_SCORE_WEIGHTS[r.role.key] for r in judged_roles)
+        fractions["roles"] = sum(
+            ROLE_SCORE_WEIGHTS[r.role.key] * _role_fraction(r) for r in judged_roles
+        ) / total_weight
+
+    good, bad = CURVE_SCORE["commander" if analysis.is_commander else "other"]
+    mana_value = analysis.average_mana_value
+    fractions["curve"] = min(1.0, max(0.0, (bad - mana_value) / (bad - good)))
+
+    weight_sum = sum(SCORE_WEIGHTS[key] for key in fractions)
+    labels = {"lands": "Lands", "colors": "Colored sources", "roles": "Card roles", "curve": "Mana curve"}
+
+    parts = []
+    for key in SCORE_WEIGHTS:
+        if key in fractions:
+            maximum = SCORE_WEIGHTS[key] * 100 / weight_sum
+            parts.append((labels[key], fractions[key] * maximum, maximum))
+
+    score = round(sum(points for _, points, _ in parts))
+    return score, parts
 
 
 # ==================================

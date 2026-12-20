@@ -9,6 +9,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -20,7 +21,9 @@ from PySide6.QtWidgets import (
 
 from services import analysis_service as analysis
 from services import deck_service as decks
+from services import recommendation_service as recommend
 from services.card_service import ScryfallError
+from services.price_service import format_money
 from services.role_service import roles_ready
 from src.ui.decks_page import COLORLESS_COLOR, MANA_COLORS
 from src.ui.widgets import mana_pixmap, set_status, styled_panel
@@ -47,6 +50,14 @@ TYPICAL_COLOR = QColor("#60A5FA")
 MUTED_COLOR = QColor("#8B92A5")
 
 MANA_SYMBOL_SIZE = 22
+CARD_MANA_SIZE = 16
+
+ADD_COLOR = "#4ADE80"
+CUT_COLOR = "#FBBF24"
+
+# Score badge: good from here, fair from here, poor below
+SCORE_GOOD = 80
+SCORE_FAIR = 60
 
 
 def plural(count, word):
@@ -323,14 +334,21 @@ class ColorRow(QWidget):
 
 class AnalyzerPage(QWidget):
 
-    def __init__(self, background, settings=None, parent=None):
+    def __init__(self, background, settings=None, get_currency=None, parent=None):
         super().__init__(parent)
 
         self.background = background
         self.settings = settings
+        self.get_currency = get_currency or (lambda: "EUR")
         self.deck = None
         self.entries = []
+        self.result = None
         self._analysis_id = 0
+
+        # Last recommendations: kept while the deck doesn't change
+        self.recommendations = None
+        self._recommend_key = None
+        self._recommend_id = 0
         # Set if the card roles couldn't be downloaded
         self.roles_error = None
 
@@ -356,6 +374,28 @@ class AnalyzerPage(QWidget):
         self.status_label.setObjectName("statusLabel")
         self.status_label.setWordWrap(True)
 
+        # "Recommend changes" with a price limit per proposed card
+        self.price_input = QComboBox()
+        self.price_input.setMinimumWidth(140)
+        self.price_input.setToolTip("Most expensive card the recommendations may propose")
+        self._fill_price_limits()
+        self.price_input.currentIndexChanged.connect(self._on_price_limit_changed)
+
+        self.recommend_button = QPushButton("Recommend changes")
+        self.recommend_button.setObjectName("primaryButton")
+        self.recommend_button.setEnabled(False)
+        self.recommend_button.clicked.connect(self.recommend_changes)
+
+        price_caption = QLabel("Max price per card:")
+        price_caption.setObjectName("mutedLabel")
+
+        status_row = QHBoxLayout()
+        status_row.setSpacing(10)
+        status_row.addWidget(self.status_label, 1)
+        status_row.addWidget(price_caption)
+        status_row.addWidget(self.price_input)
+        status_row.addWidget(self.recommend_button)
+
         # Everything below the header scrolls
         self.content = QWidget()
         self.content.setObjectName("analyzerContent")
@@ -373,7 +413,7 @@ class AnalyzerPage(QWidget):
         layout.setContentsMargins(32, 28, 32, 24)
         layout.setSpacing(12)
         layout.addLayout(header)
-        layout.addWidget(self.status_label)
+        layout.addLayout(status_row)
         layout.addWidget(scroll, 1)
 
         self.reload_decks()
@@ -382,8 +422,40 @@ class AnalyzerPage(QWidget):
     # DECKS
     # ==================================
 
+    def _fill_price_limits(self):
+        """Price limits in the current currency; keeps the chosen one."""
+
+        saved = self.price_input.currentData() if self.price_input.count() else None
+        if not self.price_input.count() and self.settings is not None:
+            try:
+                saved = float(self.settings.value("recommend_max_price", 0)) or None
+            except (TypeError, ValueError):
+                saved = None
+
+        currency = self.get_currency()
+        self.price_input.blockSignals(True)
+        self.price_input.clear()
+        for limit in recommend.PRICE_LIMITS:
+            text = "No limit" if limit is None else f"Up to {format_money(limit, currency)}"
+            self.price_input.addItem(text, limit)
+        index = self.price_input.findData(saved)
+        self.price_input.setCurrentIndex(index if index >= 0 else 0)
+        self.price_input.blockSignals(False)
+
+    def _on_price_limit_changed(self):
+
+        if self.settings is not None:
+            self.settings.setValue("recommend_max_price", self.price_input.currentData() or 0)
+
+        # Shown recommendations were for another limit: look again
+        if self.recommendations is not None:
+            self.recommend_changes()
+
     def reload_decks(self):
         """Fill the deck selector (decks may have changed) and analyze again."""
+
+        # The currency may have changed in the collection page
+        self._fill_price_limits()
 
         saved_id = self.deck.id if self.deck else None
         if saved_id is None and self.settings is not None:
@@ -409,6 +481,8 @@ class AnalyzerPage(QWidget):
         if deck_id is None:
             self.deck = None
             self.entries = []
+            self.result = None
+            self.recommend_button.setEnabled(False)
             self._clear_content()
             message = QLabel("Create a deck in the Decks page to analyze it here.")
             message.setObjectName("mutedLabel")
@@ -442,6 +516,11 @@ class AnalyzerPage(QWidget):
             return
 
         self.entries = decks.get_deck_cards(deck_id)
+
+        # Recommendations stay only while the deck (and the limit) are the same
+        if self._recommend_key != self._recommendation_key():
+            self.recommendations = None
+            self._recommend_id += 1
 
         self._analysis_id += 1
         analysis_id = self._analysis_id
@@ -477,6 +556,8 @@ class AnalyzerPage(QWidget):
             return
 
         self._clear_content()
+        self.result = None
+        self.recommend_button.setEnabled(False)
 
         # Without the card roles the land count and the checks would be wrong
         if not roles_ready():
@@ -503,7 +584,17 @@ class AnalyzerPage(QWidget):
             self.content_layout.addStretch()
             return
 
+        self.result = result
+        self.recommend_button.setEnabled(True)
+
         self.content_layout.addWidget(self._build_summary(result))
+
+        # Placeholder where the recommendations go (right below the summary)
+        self.recommend_box = QVBoxLayout()
+        self.recommend_box.setSpacing(0)
+        self.content_layout.addLayout(self.recommend_box)
+        if self.recommendations is not None:
+            self._show_recommendations()
 
         columns = QHBoxLayout()
         columns.setSpacing(16)
@@ -578,10 +669,23 @@ class AnalyzerPage(QWidget):
         info.setWordWrap(True)
 
         passed, total = result.checks
-        score = QLabel(f"{passed} / {total} checks passed")
+        score = QLabel(f"{result.score}/100")
         score.setObjectName("analysisScore")
-        ratio = passed / total if total else 1
-        score.setProperty("state", "good" if ratio >= 0.8 else "fair" if ratio >= 0.5 else "poor")
+        score.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        state = "good" if result.score >= SCORE_GOOD else "fair" if result.score >= SCORE_FAIR else "poor"
+        score.setProperty("state", state)
+        score.setToolTip("<br>".join(
+            f"{label}: <b>{points:.0f}</b> / {maximum:.0f}" for label, points, maximum in result.score_parts
+        ))
+
+        checks = QLabel(f"{passed} / {total} checks passed")
+        checks.setObjectName("mutedSmall")
+        checks.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        score_box = QVBoxLayout()
+        score_box.setSpacing(4)
+        score_box.addWidget(score)
+        score_box.addWidget(checks)
 
         text = QVBoxLayout()
         text.setSpacing(4)
@@ -592,7 +696,7 @@ class AnalyzerPage(QWidget):
         layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(16)
         layout.addLayout(text, 1)
-        layout.addWidget(score, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addLayout(score_box)
 
         return styled_panel("statsPanel", layout)
 
@@ -721,3 +825,196 @@ class AnalyzerPage(QWidget):
             layout.addWidget(note)
 
         return styled_panel("statsPanel", layout)
+
+    # ==================================
+    # RECOMMENDATIONS
+    # ==================================
+
+    def _recommendation_key(self):
+        """What the recommendations depend on: deck, its cards, price limit, currency."""
+
+        if self.deck is None:
+            return None
+        cards = tuple(sorted((e.card.scryfall_id or e.name, e.quantity, e.section) for e in self.entries))
+        return (self.deck.id, self.deck.format, cards, self.price_input.currentData(), self.get_currency())
+
+    def recommend_changes(self):
+        """Look for changes (network, background) for the analysis shown."""
+
+        if self.result is None or self.deck is None:
+            return
+
+        self._recommend_id += 1
+        recommend_id = self._recommend_id
+        self._recommend_key = self._recommendation_key()
+
+        deck_format, entries, result = self.deck.format, self.entries, self.result
+        currency, max_price = self.get_currency(), self.price_input.currentData()
+
+        self.recommend_button.setEnabled(False)
+        set_status(self.status_label, "Looking for recommendations on Scryfall…", "info")
+
+        self.background.run(
+            lambda: recommend.recommend_changes(deck_format, entries, result, currency, max_price),
+            on_success=lambda items: self._on_recommendations(recommend_id, items),
+            on_error=lambda error: self._on_recommend_error(recommend_id, error),
+        )
+
+    def _on_recommendations(self, recommend_id, items):
+
+        if recommend_id != self._recommend_id:
+            return
+
+        self.recommend_button.setEnabled(self.result is not None)
+        set_status(self.status_label, "")
+        self.recommendations = items
+        self._show_recommendations()
+
+    def _on_recommend_error(self, recommend_id, error):
+
+        if recommend_id != self._recommend_id:
+            return
+
+        self.recommend_button.setEnabled(self.result is not None)
+        set_status(self.status_label, f"Couldn't get recommendations: {error}", "error")
+
+    def _show_recommendations(self):
+
+        while self.recommend_box.count():
+            widget = self.recommend_box.takeAt(0).widget()
+            if widget is not None:
+                widget.hide()
+                widget.setParent(None)
+                widget.deleteLater()
+
+        self.recommend_box.addWidget(self._build_recommendations(self.recommendations))
+
+    def hide_recommendations(self):
+
+        self.recommendations = None
+        self._recommend_id += 1
+        while self.recommend_box.count():
+            widget = self.recommend_box.takeAt(0).widget()
+            if widget is not None:
+                widget.hide()
+                widget.setParent(None)
+                widget.deleteLater()
+
+    def _build_recommendations(self, items):
+
+        currency = self.get_currency()
+        limit = self.price_input.currentData()
+
+        hide = QPushButton("Hide")
+        hide.setObjectName("linkButton")
+        hide.setCursor(Qt.CursorShape.PointingHandCursor)
+        hide.clicked.connect(self.hide_recommendations)
+
+        limit_text = "no price limit" if limit is None else f"up to {format_money(limit, currency)} per card"
+        caption_row = QHBoxLayout()
+        caption_row.addWidget(_caption(f"RECOMMENDED CHANGES  ·  {limit_text.upper()}"))
+        caption_row.addStretch()
+        caption_row.addWidget(hide)
+
+        layout = QVBoxLayout()
+        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setSpacing(10)
+        layout.addLayout(caption_row)
+
+        if not items:
+            message = QLabel("✓ Nothing to change: every check is in range.")
+            message.setStyleSheet(f"color: {ADD_COLOR};")
+            layout.addWidget(message)
+            return styled_panel("statsPanel", layout)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(24)
+        grid.setVerticalSpacing(18)
+        for index, item in enumerate(items):
+            grid.addWidget(
+                self._build_recommendation(item, currency), index // 2, index % 2,
+                Qt.AlignmentFlag.AlignTop,
+            )
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+        layout.addLayout(grid)
+
+        note = QLabel(
+            "Cards to add: the most played on EDHREC that are legal in the format, inside your colors "
+            "and not in the deck (cheapest printing shown). Cards to cut: the least played of the deck."
+            + ("" if self.result and not self.result.is_commander else
+               " Game Changers, mass land denial and extra turns are left out unless the deck is "
+               "already Bracket 4.")
+        )
+        note.setObjectName("mutedSmall")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+
+        return styled_panel("statsPanel", layout)
+
+    def _build_recommendation(self, item, currency):
+
+        adding = item.kind == recommend.ADD
+        color = ADD_COLOR if adding else CUT_COLOR
+
+        title = QLabel(("＋ " if adding else "− ") + item.title)
+        title.setObjectName("roleName")
+        title.setStyleSheet(f"color: {color};")
+
+        reason = QLabel(item.reason)
+        reason.setObjectName("mutedSmall")
+        reason.setWordWrap(True)
+
+        layout = QVBoxLayout()
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+        layout.addWidget(title)
+        layout.addWidget(reason)
+
+        if not item.cards:
+            empty = QLabel("No cards found with this price limit." if adding else "No cards to suggest.")
+            empty.setObjectName("mutedLabel")
+            layout.addWidget(empty)
+
+        for card_or_entry in item.cards:
+            card = card_or_entry if adding else card_or_entry.card
+            layout.addWidget(self._card_line(card, currency, show_price=adding))
+
+        widget = QWidget()
+        widget.setLayout(layout)
+        widget.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        return widget
+
+    def _card_line(self, card, currency, show_price):
+        """One proposed card: name, mana cost and price (rules text in the tooltip)."""
+
+        name = QLabel(card.name)
+        name.setObjectName("recommendCard")
+
+        cost = QLabel()
+        pixmap = mana_pixmap(card.mana_cost, CARD_MANA_SIZE)
+        if pixmap is not None:
+            cost.setPixmap(pixmap)
+        else:
+            cost.setText(card.mana_cost or "")
+
+        row = QHBoxLayout()
+        row.setContentsMargins(8, 2, 0, 2)
+        row.setSpacing(8)
+        row.addWidget(name)
+        row.addWidget(cost)
+        row.addStretch()
+
+        if show_price:
+            price = card.price(currency)
+            price_label = QLabel(format_money(price, currency) if price is not None else "—")
+            price_label.setObjectName("mutedLabel")
+            row.addWidget(price_label)
+
+        line = QWidget()
+        line.setObjectName("recommendLine")
+        line.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        line.setLayout(row)
+        line.setToolTip(f"<b>{card.name}</b><br>{card.type_line or ''}<br><br>"
+                        + (card.oracle_text or "").replace("\n", "<br>"))
+        return line

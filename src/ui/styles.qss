@@ -992,8 +992,8 @@ QWidget#analyzerContent {
 
 QLabel#analysisScore {
     border-radius: 12px;
-    padding: 8px 16px;
-    font-size: 15px;
+    padding: 6px 18px;
+    font-size: 26px;
     font-weight: 700;
 }
 
@@ -1056,4 +1056,16 @@ QPushButton#linkButton:hover {
 QPushButton#linkButton:disabled {
     color: #4B5263;
     background: transparent;
+}
+
+QLabel#recommendCard {
+    color: #E8EAF0;
+}
+
+QWidget#recommendLine {
+    border-radius: 6px;
+}
+
+QWidget#recommendLine:hover {
+    background-color: #242833;
 }

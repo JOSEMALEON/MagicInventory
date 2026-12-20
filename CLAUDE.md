@@ -51,6 +51,8 @@ src/ui/flow_layout.py        -> FlowLayout: coloca widgets en filas que se ajust
 src/ui/analyzer_page.py      -> AnalyzerPage (sidebar "Deck analyzer"): RangeBar, ShareBars, RoleRow, ColorRow
 services/analysis_service.py -> analizador sin Qt: analyze_deck() -> DeckAnalysis (funciones, tierras, colores,
                                 consejos), fetch_mana_data() (produced_mana de las tierras), land_sources()
+services/recommendation_service.py -> recommend_changes(): cartas a añadir (búsquedas de Scryfall) o a
+                                quitar por cada apartado del análisis; PRICE_LIMITS
 services/role_service.py     -> funciones de las cartas (etiquetas otag: de Scryfall) en cache/card_roles.json
                                 (semanal), card_roles(nombre)
 src/ui/life_page.py          -> LifePage (contador de vidas), PlayerPanel (un jugador), PlayerSetupDialog
@@ -563,6 +565,27 @@ propio apartado de la sidebar, **"Deck analyzer"** (entre Decks y Life counter),
   el requisito; phyrexianos y {2/W} no cuentan. Hasta 2 por debajo = "Slightly low" (cuenta como superado).
 - Resultado: "N / M checks passed", "What to look at" (problemas primero), funciones con barra de rango
   y "Show cards", panel de tierras y "Colored mana" (porcentaje de símbolos frente a fuentes).
+- **Nota 0-100** ("72/100", pedida por el autor; `_score` en analysis_service; desglose en el tooltip y
+  "N / M checks passed" debajo). Pesos: tierras 20, fuentes de color 20, funciones 45 (ramp 10, robo 10,
+  removal 8, wipes 5, counters 4, protección 3, recursión 3, cementerio 2), curva 15. Las partes que no
+  aplican (funciones fuera de Commander) se quitan y el resto se escala a 100. Tierras: −20 % por tierra
+  más allá de ±2; colores: −8 % por fuente que falte; funciones: por debajo, count/low; por encima,
+  −8 % por carta (mínimo 60 %); curva: Commander 100 % hasta 3,3 y 0 desde 4,6 (60 cartas: 2,8 / 4,0).
+  Verde ≥ 80, ámbar ≥ 60, rojo por debajo.
+- **"Recommend changes"** (pedido por el autor) con desplegable **"Max price per card"**: No limit
+  (por defecto), 0,50 / 1 / 2 / 5 / 10 / 20 / 50 en la moneda de la app (`recommend_max_price` en
+  QSettings). Panel "RECOMMENDED CHANGES" debajo del resumen, en dos columnas; se mantiene al volver a la
+  página mientras el mazo, el límite y la moneda no cambien (`_recommendation_key`); cambiar el límite
+  vuelve a buscar. Por cada apartado:
+  - Tierras bajas -> tierras no básicas de tus colores; altas -> quitar básicas del color que sobra.
+  - Color bajo o justo -> tierras que dan ese color y otro del mazo (+ "cambia básicas de X").
+  - Función por debajo -> `otag` de la función, `-t:land` (robo además `-otag:ramp`); por encima ->
+    las cartas del mazo con esa función menos jugadas en EDHREC.
+  - Curva alta -> cartas de MV ≥ 6 menos jugadas.
+  Búsquedas: `f:<formato> id<=<colores> game:paper`, `order=edhrec`, y con límite `eur<=X prefer:eur-low`
+  (o usd) para que salga la edición más barata; se descartan las cartas que ya están en el mazo (1 página
+  de 175). Sin Game Changers, destrucción masiva de tierras ni turnos extra salvo que el mazo ya sea
+  Bracket 4. `Card.edhrec_rank` (en memoria) para ordenar los recortes. Tarda 4-8 s (1 búsqueda por apartado).
 - Siguientes fases: combos con Commander Spellbook (`POST backend.commanderspellbook.com/find-my-combos`,
   `{commanders, main}` -> `included`/`almostIncluded`, sin autenticación, ~80 peticiones/min) que además
   afinan el bracket; probabilidades y mano de prueba; analizar una lista pegada; consejos con IA.
