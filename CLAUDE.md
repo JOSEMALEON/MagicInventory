@@ -48,6 +48,8 @@ src/ui/got_it_dialog.py      -> GotItDialog: registrar copias compradas de una c
 src/ui/add_to_deck_dialog.py -> AddToDeckDialog: añadir cartas de la colección a un mazo (o a uno nuevo)
 src/ui/deck_visual.py        -> DeckVisualView / CardTile: vista visual del mazo con miniaturas
 src/ui/flow_layout.py        -> FlowLayout: coloca widgets en filas que se ajustan al ancho
+src/ui/card_flip.py          -> CardFlipper: cápsula "⇄ 1/2" para girar cartas de dos caras sobre un QLabel
+                                de imagen (Search y vista previa del mazo)
 src/ui/analyzer_page.py      -> AnalyzerPage (sidebar "Deck analyzer"): RangeBar, ShareBars, RoleRow, ColorRow
 services/analysis_service.py -> analizador sin Qt: analyze_deck() -> DeckAnalysis (funciones, tierras, colores,
                                 consejos), fetch_mana_data() (produced_mana de las tierras), land_sources()
@@ -346,15 +348,17 @@ Decisiones del autor:
   Panel lateral (vista previa + FORMAT CHECKS + BRACKET) dentro de un `QScrollArea` (`#sidePanelScroll`);
   los avisos son un `QLabel` con HTML (ocupa justo su texto). Antes era un `QListWidget` con stretch y, con
   muchos avisos o Game Changers, Qt comprimía el panel y el texto se montaba sobre la imagen (20 dic 2026).
-  **Girar cartas de dos caras** (pedido por el autor): cápsula "⇄ 1/2" (`flip_button`, `#flipButton`) en
-  la esquina inferior izquierda de la imagen (`_place_flip_button`, sobre la línea de colección), **solo**
-  si la carta tiene reverso. Rediseño pedido por el autor: fondo oscuro semitransparente, bordes redondos,
+  **Girar cartas de dos caras** (pedido por el autor): cápsula "⇄ 1/2" (`CardFlipper` en
+  src/ui/card_flip.py, `#flipButton`; también en la imagen de la página **Search**, `card_flipper`) en
+  la esquina inferior izquierda de la imagen (`_place_button`, sobre la línea de colección), **solo**
+  si la carta tiene reverso. La página sigue cargando la cara frontal y se la pasa con `set_front()`;
+  `show_card(nombre, url)` busca el reverso y `reset()` lo olvida. Rediseño pedido por el autor: fondo oscuro semitransparente, bordes redondos,
   borde gris fino, icono blanco `assets/icons/swap.svg`, texto 1/2 o 2/2 según la cara visible, hover más
   claro, tooltip "Switch face" (el autor la pidió como «Cambiar cara»; va en inglés como el resto de la UI). Si el nombre lleva
   " // " se pide `back_face_url()` (image_service: `/front/` -> `/back/` en la URL de Scryfall) en segundo
   plano; el botón aparece cuando la imagen llega. Partidas, aventuras y omens no tienen imagen trasera (404):
-  sin botón, y la URL se apunta en `_no_back_face` para no volver a pedirla. Al cambiar de carta vuelve a
-  la cara frontal.
+  sin botón, y la URL se apunta en `_NO_BACK_FACE` (compartido) para no volver a pedirla. Al cambiar de
+  carta o de edición vuelve a la cara frontal.
 - Validación probada con cartas reales: tamaño, singleton/4 copias, básicas y Relentless Rats
   ilimitadas, Seven Dwarves máx. 7, prohibidas/no legales, identidad de color, parejas de
   comandantes (Partner/Background/Friends forever), banquillo ≤ 15.

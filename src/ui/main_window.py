@@ -58,6 +58,7 @@ from services.price_service import (
 )
 from database.database_manager import create_database
 from src.config import RARITY_COLORS
+from src.ui.card_flip import CardFlipper
 from src.ui.background import BackgroundRunner
 from src.ui.edition_dialog import EditionDialog
 from src.ui.import_page import ImportPage
@@ -385,6 +386,9 @@ class MainWindow(QWidget):
         self.card_image.setFixedSize(CARD_IMAGE_WIDTH, CARD_IMAGE_HEIGHT)
         self.card_image.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.card_image.setWordWrap(True)
+
+        # "⇄ 1/2" capsule, only for cards with two faces
+        self.card_flipper = CardFlipper(self.card_image, self.background)
 
         # ---------- Right: card details ----------
 
@@ -948,6 +952,7 @@ class MainWindow(QWidget):
 
         # Discard any image that is still loading
         self._image_id += 1
+        self.card_flipper.reset()
         self.card_image.clear()
         self.card_image.setText(message)
 
@@ -975,6 +980,7 @@ class MainWindow(QWidget):
 
         self._image_id += 1
         image_id = self._image_id
+        self.card_flipper.show_card(card.name, card.image_url)
         self.card_image.clear()
         self.card_image.setText("Loading image…")
 
@@ -1055,7 +1061,7 @@ class MainWindow(QWidget):
             self.card_image.setText("Image not available")
             return
 
-        self.card_image.setPixmap(to_pixmap(image))
+        self.card_flipper.set_front(to_pixmap(image))
 
     # ==================================
     # SAVE CARD
