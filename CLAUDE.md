@@ -55,6 +55,12 @@ services/analysis_service.py -> analizador sin Qt: analyze_deck() -> DeckAnalysi
                                 consejos), fetch_mana_data() (produced_mana de las tierras), land_sources()
 services/recommendation_service.py -> recommend_changes(): cartas a añadir (búsquedas de Scryfall) o a
                                 quitar por cada apartado del análisis; PRICE_LIMITS
+services/card_check_service.py -> check_card(): veredicto de una carta propuesta para un mazo + qué puede sustituir
+src/ui/card_check_panel.py   -> CardCheckPanel: apartado "Check a card" del Deck analyzer
+services/similar_decks_service.py -> find_similar_decks(): compara el mazo con mazos públicos de Archidekt del
+                                mismo comandante -> SimilarDecks (% de uso por carta); cache/similar_decks/
+api/archidekt_api.py         -> search_commander_decks(), get_deck_cards(); 1,6 s entre peticiones, ArchidektError
+src/ui/loading_panel.py      -> LoadingPanel: animación de carga (orbes de maná + barra de progreso + Cancel)
 services/role_service.py     -> funciones de las cartas (etiquetas otag: de Scryfall) en cache/card_roles.json
                                 (semanal), card_roles(nombre)
 src/ui/life_page.py          -> LifePage (contador de vidas), PlayerPanel (un jugador), PlayerSetupDialog
@@ -70,7 +76,7 @@ models/deck.py               -> Deck, DeckCard (id, section, card) y SECTIONS/SE
 src/ui/widgets.py            -> styled_panel(), set_status(label, text, state), printing_text(card, currency),
                                 mana_pixmap(coste, altura) (símbolos de maná con QSvgRenderer; None -> usar texto),
                                 QuantitySpinBox (ignora la rueda sin foco)
-src/ui/background.py         -> BackgroundRunner: run(fn, on_success, on_error) en un QThreadPool (4 hilos); callbacks en el hilo GUI
+src/ui/background.py         -> BackgroundRunner: run(fn, on_success, on_error, on_progress) en un QThreadPool (4 hilos); callbacks en el hilo GUI
 src/ui/styles.qss            -> tema oscuro (paleta documentada en la cabecera); @ASSETS@ lo sustituye main.py por la ruta absoluta
 services/card_service.py     -> fachada UI <-> api/database: search_card, get_printings, save_card, get_collection,
                                 remove_cards, set_quantity, change_card_printing
@@ -617,6 +623,36 @@ propio apartado de la sidebar, **"Deck analyzer"** (entre Decks y Life counter),
   Fondo casi opaco (`PREVIEW_BACKGROUND`, alfa 250) y sombra suave pintados en `paintEvent` (pedido por
   el autor: el texto de la página de debajo se confundía con el de la carta); la ventana es transparente
   solo en las esquinas redondeadas.
+- **Comparación con mazos parecidos** (22 dic 2026, pedido por el autor: se recomendaban cartas populares en
+  general pero inútiles en el mazo). Solo Commander con comandante; el resto usa la búsqueda de arriba.
+  - Fuente: **Archidekt**. Su equipo dice en el foro que la API está abierta para lectura (hilo 40353) y que
+    limita a ~40 peticiones/min (hilo 19112643); piden enlazar a Archidekt (nota al pie del panel).
+    Descartados Moxfield (sin API oficial ni permiso) y EDHREC (sin API oficial; sus condiciones prohíben
+    las consultas automáticas).
+  - Hasta 30 mazos recientes de 95-105 cartas, uno por usuario. Dos comandantes: `commanderName` + `cardName`.
+    La primera vez ~50 s; caché de 7 días, y una descarga cancelada continúa donde iba.
+  - Cada mazo pesa según su parecido (Jaccard² sin básicas, máximo 3 veces la mediana, para que una copia del
+    propio mazo no domine). Menos de 8 mazos -> no se usa la comparación.
+  - "Popular in similar decks": hasta 12 cartas con ≥ 25 %. En cada apartado, solo cartas con ≥ 12 % en esos
+    mazos (sin relleno genérico). Recortes: primero las menos usadas; nunca una con ≥ 50 %.
+  - Las candidatas se buscan por nombre en Scryfall con los filtros de precio, legalidad y bracket.
+  - Si Archidekt falla: aviso en el panel y recomendaciones generales.
+  - `LoadingPanel` mientras se busca (progreso "12 / 30" y Cancel); sobrevive a cambiar de pestaña. Al cerrar
+    la app o cambiar de mazo se cancela (`_stop_recommending`).
+- **"Check a card"** (22 dic 2026, pedido por el autor): el usuario escribe una carta y recibe un veredicto
+  (Recommended / Optional / Not recommended) con sus motivos y hasta 5 cartas del mazo que podría sustituir;
+  si no conviene, mensaje de rechazo sin sustituciones.
+  - Rechazo directo (sin descargar mazos): prohibida o no legal, fuera de la identidad de color, máximo de copias.
+  - Puntos: uso en mazos parecidos (≥ 50 % +3, ≥ 25 % +2, ≥ 12 % +1, < 3 % −2; sin ellos, ranking de EDHREC),
+    función que falta +2 / que sobra −1, tierras y colores, coste, probabilidad de lanzarla en su turno < 75 % −1,
+    subir de bracket −1. ≥ 2 = recomendada; < 0 = rechazada. También se rechaza si el mazo está lleno y no
+    mejora a ninguna carta.
+  - Sustituciones: cartas menos usadas que la propuesta, mejor si hacen lo mismo, sobran o cuestan parecido;
+    nunca las que cubren algo que falta ni las de ≥ 50 %. Con huecos libres, dice que no hace falta quitar nada.
+  - Formatos de 60 cartas: solo reglas, coste y colores (no hay mazos con que comparar).
+  - El panel se reutiliza entre análisis (`_clear_content` no lo borra); la respuesta se quita si el mazo cambia.
+- Ojo: no llamar a `setVisible(True)`/`show()` en un widget sin padre: aparece un instante como ventana
+  suelta (era el pop-up al abrir la app y el analizador, corregido el 22 dic 2026).
 - Siguientes fases: combos con Commander Spellbook (`POST backend.commanderspellbook.com/find-my-combos`,
   `{commanders, main}` -> `included`/`almostIncluded`, sin autenticación, ~80 peticiones/min) que además
   afinan el bracket; probabilidades y mano de prueba; analizar una lista pegada; consejos con IA.

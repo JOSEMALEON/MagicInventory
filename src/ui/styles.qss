@@ -1063,6 +1063,38 @@ QLabel#recommendCard {
     color: #E8EAF0;
 }
 
+QLabel#cardVerdict {
+    border-radius: 9px;
+    padding: 4px 12px;
+    font-weight: 700;
+}
+
+QLabel#cardVerdict[state="good"] {
+    background-color: rgba(74, 222, 128, 0.14);
+    color: #4ADE80;
+}
+
+QLabel#cardVerdict[state="possible"] {
+    background-color: rgba(251, 191, 36, 0.14);
+    color: #FBBF24;
+}
+
+QLabel#cardVerdict[state="rejected"] {
+    background-color: rgba(248, 113, 113, 0.14);
+    color: #F87171;
+}
+
+QLabel#cardVerdictText {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+QLabel#recommendShare {
+    color: #60A5FA;
+    font-size: 12px;
+    font-weight: 600;
+}
+
 QWidget#recommendLine {
     border-radius: 6px;
 }
