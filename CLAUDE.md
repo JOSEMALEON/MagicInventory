@@ -48,6 +48,8 @@ src/ui/got_it_dialog.py      -> GotItDialog: registrar copias compradas de una c
 src/ui/add_to_deck_dialog.py -> AddToDeckDialog: añadir cartas de la colección a un mazo (o a uno nuevo)
 src/ui/deck_visual.py        -> DeckVisualView / CardTile: vista visual del mazo con miniaturas
 src/ui/flow_layout.py        -> FlowLayout: coloca widgets en filas que se ajustan al ancho
+src/ui/wrap_row.py           -> WrapRow: dos grupos de widgets en una fila; si no caben, el segundo baja a otra línea
+                                (cabecera y barra de la colección, desde 1100 px de ancho)
 src/ui/card_flip.py          -> CardFlipper: cápsula "⇄ 1/2" para girar cartas de dos caras sobre un QLabel
                                 de imagen (Search y vista previa del mazo)
 src/ui/analyzer_page.py      -> AnalyzerPage (sidebar "Deck analyzer"): RangeBar, ShareBars, RoleRow, ColorRow

@@ -74,6 +74,7 @@ from services.deck_service import (
     create_deck,
     get_deck,
 )
+from src.ui.wrap_row import WrapRow
 from src.ui.widgets import (
     QuantitySpinBox,
     format_mana_cost,
@@ -529,9 +530,6 @@ class MainWindow(QWidget):
 
     def _build_collection_page(self):
 
-        header_layout = QHBoxLayout()
-        header_layout.setSpacing(14)
-
         collection_title = QLabel("My Collection")
         collection_title.setObjectName("pageTitle")
 
@@ -616,22 +614,28 @@ class MainWindow(QWidget):
         title_box.addSpacing(6)
         title_box.addWidget(self.collection_summary)
 
-        header_layout.addLayout(title_box)
-        header_layout.setAlignment(title_box, Qt.AlignmentFlag.AlignVCenter)
-        header_layout.addStretch()
-        header_layout.addLayout(value_box)
-        header_layout.addSpacing(24)
-        header_layout.addWidget(self.currency_input, 0, Qt.AlignmentFlag.AlignVCenter)
-        header_layout.addWidget(self.update_prices_button, 0, Qt.AlignmentFlag.AlignVCenter)
-        header_layout.addWidget(self.export_button, 0, Qt.AlignmentFlag.AlignVCenter)
-        header_layout.addWidget(refresh_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        title_box.addStretch()
+
+        value_actions = QHBoxLayout()
+        value_actions.setSpacing(14)
+        value_actions.addLayout(value_box)
+        value_actions.addSpacing(24)
+        value_actions.addStretch()
+        value_actions.addWidget(self.currency_input, 0, Qt.AlignmentFlag.AlignVCenter)
+        value_actions.addWidget(self.update_prices_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        value_actions.addWidget(self.export_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        value_actions.addWidget(refresh_button, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        # In narrow windows the value and its buttons go below the title
+        header_row = WrapRow(title_box, value_actions)
 
         # ---------- Toolbar: filter, sort and actions ----------
 
         self.filter_input = QLineEdit()
         self.filter_input.setPlaceholderText("Filter by name, edition, type or rarity…")
         self.filter_input.setClearButtonEnabled(True)
-        self.filter_input.setFixedWidth(340)
+        self.filter_input.setMinimumWidth(200)
+        self.filter_input.setMaximumWidth(340)
         self.filter_input.textChanged.connect(self._apply_filter)
 
         sort_label = QLabel("Sort by")
@@ -666,6 +670,9 @@ class MainWindow(QWidget):
 
         self.selection_label = QLabel()
         self.selection_label.setObjectName("mutedLabel")
+        # Room for "N selected", so selecting a card never moves the toolbar
+        self.selection_label.setMinimumWidth(90)
+        self.selection_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
         self.change_edition_button = QPushButton("Change edition…")
         self.change_edition_button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -681,20 +688,27 @@ class MainWindow(QWidget):
         self.delete_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.delete_button.clicked.connect(self.delete_selected_cards)
 
-        toolbar = QHBoxLayout()
-        toolbar.setSpacing(10)
-        toolbar.addWidget(self.filter_input)
-        toolbar.addSpacing(6)
-        toolbar.addWidget(self.filters_button)
-        toolbar.addSpacing(6)
-        toolbar.addWidget(sort_label)
-        toolbar.addWidget(self.sort_input)
-        toolbar.addStretch()
-        toolbar.addWidget(self.selection_label)
-        toolbar.addWidget(self.move_button)
-        toolbar.addWidget(self.add_to_deck_button)
-        toolbar.addWidget(self.change_edition_button)
-        toolbar.addWidget(self.delete_button)
+        filter_box = QHBoxLayout()
+        filter_box.setSpacing(10)
+        # The filter takes the free space up to its maximum width
+        filter_box.addWidget(self.filter_input, 100)
+        filter_box.addSpacing(6)
+        filter_box.addWidget(self.filters_button)
+        filter_box.addSpacing(6)
+        filter_box.addWidget(sort_label)
+        filter_box.addWidget(self.sort_input)
+        filter_box.addStretch(1)
+
+        selection_actions = QHBoxLayout()
+        selection_actions.setSpacing(10)
+        selection_actions.addStretch()
+        selection_actions.addWidget(self.selection_label)
+        selection_actions.addWidget(self.move_button)
+        selection_actions.addWidget(self.add_to_deck_button)
+        selection_actions.addWidget(self.change_edition_button)
+        selection_actions.addWidget(self.delete_button)
+
+        toolbar = WrapRow(filter_box, selection_actions, spacing=10)
 
         # ---------- Table ----------
 
@@ -750,8 +764,8 @@ class MainWindow(QWidget):
         page_layout = QVBoxLayout()
         page_layout.setContentsMargins(32, 28, 32, 28)
         page_layout.setSpacing(14)
-        page_layout.addLayout(header_layout)
-        page_layout.addLayout(toolbar)
+        page_layout.addWidget(header_row)
+        page_layout.addWidget(toolbar)
         page_layout.addWidget(self.filters)
         page_layout.addWidget(table)
         page_layout.addWidget(self.collection_status)
