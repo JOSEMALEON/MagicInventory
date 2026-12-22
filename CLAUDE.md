@@ -671,7 +671,8 @@ propio apartado de la sidebar, **"Deck analyzer"** (entre Decks y Life counter),
 - Ideas de mejora: deshacer el último borrado; mostrar colores de rareza también en
   filas seleccionadas; guardar el filtro entre sesiones.
 
-## Roadmap del README (a largo plazo)
-Filtros avanzados de la colección (ya hay filtro de texto; faltan filtros por campo), contador de vidas
-(multijugador, Commander), asistente de IA para interacciones entre cartas, deck builder,
-estadísticas, exportar a JSON. (Hechos: seguimiento de precios, exportar/importar CSV y TXT.)
+## README y capturas (22 dic 2026)
+- README reescrito con las funciones reales y capturas en `docs/screenshots/` (hechas con datos de ejemplo, no con
+  la colección del autor). Las mismas capturas están en el portfolio (repo JOSEMALEON.github.io).
+- Roadmap del README: combos con Commander Spellbook, probabilidades y mano de prueba, estadísticas de partidas,
+  asistente de IA, exportar a JSON.

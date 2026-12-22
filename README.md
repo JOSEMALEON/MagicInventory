@@ -1,145 +1,102 @@
 # 🃏 Magic Inventory
 
-Magic Inventory is a desktop application designed to manage a **Magic: The Gathering card collection**.
+Desktop app to manage a **Magic: The Gathering** collection, build decks and analyse them.
+Built with Python, Qt (PySide6) and SQLite, using live card data from Scryfall.
 
-🚧 This project is being developed as a **personal learning project** to improve skills in:
+🚧 Personal learning project, under active development.
 
-- 🐍 Python development
-- 🔗 API integration
-- 🖥️ GUI design
-- 🗄️ Database management
-- 🤖 Artificial Intelligence integration
+![Deck analyzer with recommended changes](docs/screenshots/analyzer.webp)
 
-The application allows users to search cards using the **Scryfall API**, store them locally and visually manage their collection.
+## ✨ Features
 
----
+**📦 Collection**
+- Search any card and pick its exact printing, foil or not
+- Several named collections, plus wishlists that don't count as owned
+- Filters by rarity, color, type, edition, finish, price and copies
+- Import and export lists as `.txt` or `.csv`, with the errors marked by line
 
-# ✨ Current Features
+**💶 Prices**
+- EUR and USD prices from Scryfall, normal and foil, refreshed daily
+- Price history and total collection value
 
-The application currently includes:
+**🧙 Decks**
+- Commander, Standard, Pioneer, Modern, Legacy, Vintage and Pauper, with format validation
+- List, visual and stats views (mana curve, colors, card types)
+- Cards you're missing, what they cost, and a shopping list to export
+- Commander Bracket estimate
 
-🔍 **Card Search**
+**📊 Deck analyzer**
+- 0–100 score based on lands, color sources, card roles and mana curve
+- Color sources calculated with hypergeometric probability (Frank Karsten's method)
+- Recommended changes, comparing the deck with public Archidekt decks of the same commander
+- "Check a card": should this card go in the deck, and what could it replace?
 
-- Search cards using the Scryfall API
-- Display card image and card information
+**❤️ Life counter**
+- 2 to 6 players, commander damage (partners included), poison and other counters
+- Undo, animated dice and random starting player; the game is saved automatically
 
-📦 **Collection Management**
+| Collection | Deck |
+|---|---|
+| ![Collection](docs/screenshots/collection.webp) | ![Deck, visual view](docs/screenshots/deck.webp) |
 
-- Add cards to your personal collection
-- Set quantity for each card
-- Store collection in a SQLite database
-- Automatic duplicate detection (card quantities merge)
+![Life counter](docs/screenshots/life-counter.webp)
 
-📊 **Collection Visualization**
+## 🚀 Getting started
 
-- View collection in a table with card images
-- Responsive graphical interface
+Requires Python 3 (developed with 3.13).
 
----
+```bash
+git clone https://github.com/JOSEMALEON/MagicInventory.git
+cd MagicInventory
+pip install -r requirements.txt
+python main.py
+```
 
-# 🛠 Technologies Used
+The SQLite database is created the first time you open the app. On that first run it also downloads
+mana symbols and card lists in the background, so the deck analyzer takes a minute or two to be ready.
 
-The project currently uses:
+### Portable Windows executable
 
-- 🐍 Python  
-- 🖥️ PySide6 (Qt GUI framework)  
-- 🗄️ SQLite  
-- 🌐 Scryfall API  
-- 📡 Requests  
-- 🧰 Git / GitHub  
+Run in Git Bash, with PyInstaller installed (`pip install pyinstaller`):
 
----
+```bash
+python -m PyInstaller --noconfirm --onefile --windowed --name MagicInventory \
+  --icon assets/app_icon.ico \
+  --add-data "src/ui/styles.qss;src/ui" --add-data "assets;assets" main.py
+```
 
-# 🚀 Roadmap
+The result is `dist/MagicInventory.exe`, which runs without installing Python.
 
-The project is under active development.  
-The following features are planned for future versions.
+## 🧱 Architecture
 
----
+| Folder | Role |
+|---|---|
+| `src/ui/` | Qt interface: pages, dialogs and charts drawn with QPainter |
+| `services/` | Application logic: decks, analysis, recommendations, prices, lists |
+| `database/` | SQLite access and migrations |
+| `api/` | Scryfall and Archidekt clients, with request throttling |
+| `models/` | Cards and decks |
 
-## 🎨 UI Improvements
+The interface talks to `services/`, not directly to the APIs. Network and slow disk work runs in a
+thread pool so the window never freezes, and images and card lists are cached on disk.
 
-Future versions will include a more visually appealing and intuitive interface.
+## 🗺️ Roadmap
 
-Planned improvements include:
+- Combo detection with Commander Spellbook
+- Draw probabilities and sample hands
+- Match statistics per deck
+- AI assistant to explain card interactions
+- JSON export
 
-- Improved layout organization
-- Better visual hierarchy
-- Cleaner card visualization
-- More intuitive navigation
+## 🙏 Credits
 
----
+- Card data, prices and images: [Scryfall](https://scryfall.com)
+- Public decks: [Archidekt](https://archidekt.com)
 
-## 🔎 Advanced Collection Search
+Magic Inventory is unofficial Fan Content permitted under the
+[Fan Content Policy](https://company.wizards.com/fancontentpolicy). Not approved/endorsed by Wizards.
+Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
 
-Advanced filtering tools will be added to allow searching the collection by different parameters such as:
+## 👨‍💻 Author
 
-- Card name
-- Edition / set
-- Quantity
-- Card type
-- Rarity
-
-This will make managing large collections much easier.
-
----
-
-## ❤️ Life Counter for Matches
-
-A life counter feature will be integrated into the application to allow players to use it during matches.
-
-Planned functionality includes:
-
-- Multiple player life counters
-- Commander life tracking
-- Quick reset and adjustments
-- Simple gameplay interface
-
----
-
-## 🤖 AI Card Interaction Assistant
-
-One of the long-term goals of the project is to include an **AI assistant capable of explaining card interactions**.
-
-Possible capabilities include:
-
-- Explaining interactions between multiple cards
-- Clarifying complex rules interactions
-- Suggesting possible combos
-- Providing rule references
-
-This feature will explore the integration of **AI and natural language processing** with card databases.
-
----
-
-## 💡 Future Ideas
-
-Additional ideas that may be explored in future versions:
-
-- Deck builder
-- Collection statistics
-- Export collection to CSV / JSON
-- Card price tracking
-- Online collection synchronization
-
----
-
-# 📌 Project Status
-
-🚧 This project is currently **under development and intended primarily for learning purposes**.
-
-The application is being continuously improved while experimenting with:
-
-- API integration
-- GUI architecture
-- database design
-- AI features
-
----
-
-# 👨‍💻 Author
-
-**José Manuel León**
-
-GitHub:  
-https://github.com/JOSEMALEON
+**José Manuel León** · [Portfolio](https://josemaleon.github.io/) · [GitHub](https://github.com/JOSEMALEON)
